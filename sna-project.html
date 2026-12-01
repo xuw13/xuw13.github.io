@@ -1,0 +1,2429 @@
+<!DOCTYPE html>
+<html lang="en" data-case="sna">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SNA Smart Check-in — Xu Wang</title>
+  <meta name="description" content="SNA Smart Check-in: a resilient airport self-service experience combining automatic troubleshooting, baggage transport, and fast-track recovery.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&amp;family=Manrope:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:    #0b0a08;
+      --bg2:   #111009;
+      --bg3:   #181610;
+      --cream:  #f0ece3;
+      --cream2: #c8c2b4;
+      --cream3: #6e6a60;
+      --gold:  #c9a96e;
+      --gold2: #8a6e40;
+      --gold3: rgba(201,169,110,0.12);
+      --border:  rgba(255,255,255,0.055);
+      --border2: rgba(201,169,110,0.22);
+      /* Z-index scale */
+      --z-nav:    100;
+      --z-cursor: 200;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--cream);
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 300;
+      line-height: 1.7;
+      overflow-x: hidden;
+      cursor: none;
+    }
+
+    /* ── Cursor ── */
+    .cursor {
+      width: 6px; height: 6px;
+      background: var(--gold); border-radius: 50%;
+      position: fixed; top: 0; left: 0;
+      pointer-events: none; z-index: 200;
+      transform: translate(-50%,-50%);
+    }
+    .cursor-ring {
+      width: 32px; height: 32px;
+      border: 1px solid rgba(201,169,110,0.4); border-radius: 50%;
+      position: fixed; top: 0; left: 0;
+      pointer-events: none; z-index: 199;
+      transform: translate(-50%,-50%);
+      transition: transform .35s cubic-bezier(.16,1,.3,1), width .3s, height .3s;
+    }
+    .cursor-ring.hover { width: 56px; height: 56px; border-color: var(--gold); }
+
+    /* ── Nav ── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1.5rem 3rem;
+      border-bottom: 1px solid transparent;
+      transition: border-color .4s, background .4s;
+    }
+    nav.scrolled {
+      border-color: var(--border);
+      background: rgba(11,10,8,0.9);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+    .nav-logo {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.3rem; font-weight: 300; letter-spacing: .15em;
+      color: var(--cream); text-decoration: none;
+    }
+    .nav-right { display: flex; align-items: center; gap: 2.5rem; }
+    .nav-links { display: flex; gap: 2.5rem; list-style: none; }
+    .nav-links a {
+      font-size: .75rem; letter-spacing: .12em; text-transform: uppercase;
+      color: var(--cream3); text-decoration: none; transition: color .3s;
+    }
+    .nav-links a:hover { color: var(--gold); }
+    .lang-toggle {
+      display: flex; align-items: center;
+      border: 1px solid var(--border2); border-radius: 2px; overflow: hidden;
+    }
+    .lang-btn {
+      background: none; border: none; cursor: none;
+      padding: .4em .9em;
+      font-family: 'DM Sans', sans-serif; font-size: .68rem;
+      font-weight: 400; letter-spacing: .12em;
+      color: var(--cream3); transition: background .25s, color .25s;
+    }
+    .lang-btn.active { background: var(--gold); color: var(--bg); font-weight: 500; }
+    .lang-btn:not(.active):hover { background: var(--bg3); color: var(--cream); }
+    .lang-divider { width: 1px; height: 18px; background: var(--border2); }
+
+    /* ── Hero ── */
+    #hero {
+      min-height: 100dvh;
+      display: grid; grid-template-columns: 1fr 1fr;
+      align-items: center;
+      padding: 0 3rem; padding-top: 5rem; gap: 4rem;
+      position: relative; overflow: hidden;
+    }
+    .hero-bg-text {
+      position: absolute; top: 50%; left: -2%;
+      transform: translateY(-50%);
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(100px,15vw,220px);
+      font-weight: 300; color: transparent;
+      -webkit-text-stroke: 1px rgba(255,255,255,0.035);
+      white-space: nowrap; pointer-events: none; user-select: none;
+      letter-spacing: -.04em;
+    }
+    .hero-left { position: relative; z-index: 1; }
+    .hero-tag {
+      display: inline-block; font-size: .7rem; letter-spacing: .2em;
+      text-transform: uppercase; color: var(--gold);
+      border: 1px solid var(--border2); padding: .4em 1em; border-radius: 2px;
+      margin-bottom: 2rem;
+      opacity: 0; animation: fadeUp .8s .3s forwards;
+    }
+    .hero-name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(44px,6vw,82px); font-weight: 300;
+      line-height: .95; letter-spacing: -.02em; margin-bottom: 1.5rem;
+      opacity: 0; animation: fadeUp .9s .5s forwards;
+    }
+    .hero-name em { font-style: italic; color: var(--gold); }
+    .hero-desc {
+      font-size: 1.05rem; color: var(--cream2); max-width: 400px;
+      margin-bottom: 1.5rem;
+      opacity: 0; animation: fadeUp .9s .7s forwards;
+    }
+    .hero-meta {
+      display: flex; gap: 2.5rem; margin-bottom: 2.5rem;
+      opacity: 0; animation: fadeUp .9s .85s forwards;
+    }
+    .hero-meta-item { }
+    .hero-meta-label {
+      font-size: .65rem; letter-spacing: .18em; text-transform: uppercase;
+      color: var(--gold); margin-bottom: .25rem; display: block;
+    }
+    .hero-meta-value { font-size: .82rem; color: var(--cream2); }
+    .hero-cta {
+      display: inline-flex; align-items: center; gap: .8rem;
+      font-size: .8rem; letter-spacing: .1em; text-transform: uppercase;
+      color: var(--cream); text-decoration: none;
+      border-bottom: 1px solid var(--gold); padding-bottom: .3rem;
+      transition: color .3s, gap .3s;
+      opacity: 0; animation: fadeUp .9s .9s forwards;
+    }
+    .hero-cta:hover { color: var(--gold); gap: 1.2rem; }
+    .hero-cta svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+    /* Hero right: mockup preview */
+    .hero-right {
+      position: relative; z-index: 1;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; animation: fadeUp .9s .6s forwards;
+    }
+    .hero-mockup-wrap {
+      width: 100%; max-width: 520px;
+      border-radius: 10px; overflow: hidden;
+      box-shadow: 0 0 0 1px var(--border), 0 32px 80px rgba(0,0,0,.75), inset 0 0 0 1px rgba(255,255,255,0.04);
+      position: relative;
+    }
+    .hero-mockup-inner {
+      background: linear-gradient(160deg, #f2f4f7 0%, #e8ecf0 100%);
+      padding: 28px 32px 32px;
+      display: flex; flex-direction: column; align-items: center; gap: 16px;
+    }
+    .mockup-topbar {
+      width: 100%; display: flex; justify-content: flex-end; align-items: center;
+      gap: 10px; padding-bottom: 12px;
+      border-bottom: 1px solid #dde0e5;
+      font-size: 10px; color: #666;
+    }
+    .mockup-logout {
+      width: 24px; height: 24px; border: 1.5px solid #bbb; border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; color: #666;
+    }
+    .mockup-title { font-size: 20px; font-weight: 700; color: #1a7abf; }
+    .mockup-checklist { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+    .mockup-row {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; color: #333; padding: 0 4px;
+    }
+    .mockup-badge {
+      width: 20px; height: 20px; border-radius: 5px; background: #2ea84e;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; color: #fff; font-weight: 700;
+    }
+    .mockup-progress { width: 100%; height: 8px; background: #d0d4da; border-radius: 10px; overflow: hidden; }
+    .mockup-fill { height: 100%; width: 65%; background: linear-gradient(90deg,#29b8a0,#1ec49a); border-radius: 10px; }
+    .mockup-printing { display: flex; align-items: center; gap: 16px; }
+    .mockup-spinner {
+      width: 20px; height: 20px;
+      border: 2px solid #ddd; border-top-color: #555; border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    .mockup-print-label { font-size: 14px; font-weight: 600; color: #222; }
+
+    /* ── Divider ── */
+    .divider { border: none; border-top: 1px solid var(--border); }
+
+    /* ── Section commons ── */
+    section { padding: 7rem 3rem; }
+    .section-label {
+      font-size: .68rem; letter-spacing: .2em; text-transform: uppercase;
+      color: var(--gold); margin-bottom: 1rem;
+    }
+    .section-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(36px,4.5vw,60px); font-weight: 300;
+      line-height: 1.05; letter-spacing: -.02em;
+    }
+    .section-title em { font-style: italic; }
+
+    /* ── Overview ── */
+    #overview {
+      display: grid; grid-template-columns: 1fr 1.4fr;
+      gap: 6rem; align-items: start; background: var(--bg2);
+    }
+    .overview-body {
+      font-size: 1.05rem; color: var(--cream2); line-height: 1.8; margin-bottom: 1.5rem;
+    }
+    .overview-body strong { color: var(--cream); font-weight: 400; }
+    .hmw-block {
+      margin-top: 2.5rem;
+      padding: 2rem;
+      border: 1px solid var(--border2);
+      border-left: 2px solid var(--gold);
+      border-radius: 0 3px 3px 0;
+      background: rgba(201,169,110,0.035);
+    }
+    .hmw-label {
+      font-size: .65rem; letter-spacing: .2em; text-transform: uppercase;
+      color: var(--gold); margin-bottom: .8rem; display: block;
+    }
+    .hmw-text {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.35rem; font-style: italic; font-weight: 300;
+      color: var(--cream); line-height: 1.5;
+    }
+    .design-focus {
+      margin-top: 1.5rem;
+      padding: 1.5rem 2rem;
+      border: 1px solid var(--border);
+      border-radius: 3px; background: var(--bg3);
+    }
+    .design-focus-label {
+      font-size: .65rem; letter-spacing: .2em; text-transform: uppercase;
+      color: var(--cream3); margin-bottom: .6rem; display: block;
+    }
+    .design-focus-text { font-size: .95rem; color: var(--cream2); line-height: 1.7; }
+
+    /* ── Research phase pills ── */
+    .phase-row {
+      display: flex; gap: 0; margin-top: 2.5rem;
+      border: 1px solid var(--border); border-radius: 4px; overflow: hidden;
+    }
+    .phase-pill {
+      flex: 1; padding: 1rem 1.2rem; background: var(--bg2); text-align: center;
+      border-right: 1px solid var(--border);
+      transition: background .3s;
+    }
+    .phase-pill:last-child { border-right: none; }
+    .phase-pill:hover { background: var(--bg3); }
+    .phase-num {
+      font-family: 'Cormorant Garamond', serif; font-size: .8rem;
+      color: var(--gold); display: block; margin-bottom: .3rem;
+    }
+    .phase-name { font-size: .72rem; letter-spacing: .08em; color: var(--cream2); }
+
+    /* ── Field Study ── */
+    #field {
+      display: grid; grid-template-columns: 1fr 1.4fr; gap: 6rem; align-items: start;
+    }
+    .observation-cards { display: flex; flex-direction: column; gap: 1px; background: var(--border); border-radius: 4px; overflow: hidden; }
+    .obs-card {
+      background: var(--bg2); padding: 1.6rem 2rem;
+      display: grid; grid-template-columns: auto 1fr; gap: 1.5rem; align-items: start;
+      transition: background .3s;
+    }
+    .obs-card:hover { background: var(--bg3); }
+    .obs-icon {
+      width: 32px; height: 32px; border: 1px solid var(--border2);
+      border-radius: 4px; display: flex; align-items: center; justify-content: center;
+      font-size: 16px; flex-shrink: 0; margin-top: .2rem;
+    }
+    .obs-title { font-size: .82rem; font-weight: 400; color: var(--cream); margin-bottom: .4rem; }
+    .obs-text { font-size: .82rem; color: var(--cream3); line-height: 1.6; }
+    .quote-block {
+      margin-top: 2rem; padding: 1.8rem 2rem;
+      border-left: 1px solid var(--gold);
+      background: rgba(255,255,255,0.018);
+    }
+    .quote-text {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.25rem; font-style: italic; font-weight: 300;
+      color: var(--cream2); line-height: 1.6; margin-bottom: .8rem;
+    }
+    .quote-src { font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--cream3); }
+
+    /* ── Empathy Maps ── */
+    #empathy { background: var(--bg2); }
+    .empathy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); border-radius: 4px; overflow: hidden; margin-top: 3rem; }
+    .empathy-card { background: var(--bg2); padding: 2.5rem; transition: background .3s; }
+    .empathy-card:hover { background: var(--bg3); }
+    .empathy-who {
+      font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; font-weight: 300;
+      margin-bottom: 1.5rem; color: var(--cream);
+    }
+    .empathy-section-label {
+      font-size: .62rem; letter-spacing: .18em; text-transform: uppercase;
+      color: var(--gold); margin-bottom: .8rem; margin-top: 1.2rem;
+    }
+    .empathy-tags { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .etag {
+      font-size: .72rem; padding: .3em .8em; border-radius: 2px;
+      border: 1px solid var(--border); color: var(--cream2);
+    }
+    .etag.pain { border-color: rgba(220,80,60,0.3); color: #e8907e; background: rgba(220,80,60,0.06); }
+    .etag.gain { border-color: rgba(41,184,160,0.3); color: #7cd8cc; background: rgba(41,184,160,0.06); }
+    .etag.feel { border-color: rgba(180,140,220,0.3); color: #c8a8e0; background: rgba(180,140,220,0.06); }
+
+    /* ── Journey Map ── */
+    #journey { overflow-x: hidden; }
+    .journey-stages {
+      margin-top: 3rem; display: grid; grid-template-columns: repeat(6,1fr);
+      gap: 1px; background: var(--border); border-radius: 4px; overflow: hidden;
+    }
+    .stage-col { background: var(--bg2); display: flex; flex-direction: column; }
+    .stage-head {
+      background: var(--bg3); padding: 1.2rem 1rem;
+      text-align: center; border-bottom: 1px solid var(--border);
+    }
+    .stage-head-name { font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--cream); font-weight: 400; }
+    .stage-body { padding: 1.2rem 1rem; flex: 1; display: flex; flex-direction: column; gap: 1.2rem; }
+    .stage-row-label {
+      font-size: .6rem; letter-spacing: .16em; text-transform: uppercase;
+      color: var(--gold); margin-bottom: .4rem;
+    }
+    .stage-row-val { font-size: .75rem; color: var(--cream3); line-height: 1.5; }
+    .emotion-dot {
+      display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: middle;
+    }
+    .emotion-positive { background: #29b8a0; }
+    .emotion-neutral  { background: var(--cream3); }
+    .emotion-negative { background: #e8907e; }
+
+    /* ── Environment ── */
+    #environment { background: var(--bg2); }
+    .env-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; margin-top: 3rem; align-items: end; }
+    .env-text .section-label { margin-bottom: 1rem; }
+    .env-body { font-size: 1.05rem; color: var(--cream2); line-height: 1.8; margin-bottom: 1.5rem; }
+    .flow-steps { display: flex; flex-direction: column; gap: 1px; background: var(--border); border-radius: 4px; overflow: hidden; margin-top: 1rem; }
+    .flow-step { background: var(--bg3); padding: 1.2rem 1.5rem; display: flex; gap: 1.2rem; align-items: flex-start; transition: background .3s; }
+    .flow-step:hover { background: rgba(41,184,160,0.06); }
+    .flow-step-num {
+      width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
+      background: rgba(41,184,160,0.15); border: 1px solid rgba(41,184,160,0.4);
+      display: flex; align-items: center; justify-content: center;
+      font-size: .75rem; font-weight: 600; color: #29b8a0;
+    }
+    .flow-step-text { font-size: .85rem; color: var(--cream2); line-height: 1.5; padding-top: .15rem; }
+    .flow-step-text strong { color: var(--cream); font-weight: 400; }
+    .env-mockup-wrap {
+      border-radius: 10px; overflow: hidden;
+      box-shadow: 0 0 0 1px var(--border), 0 24px 60px rgba(0,0,0,.65);
+    }
+    .env-mockup-inner {
+      background: #141820;
+      padding: 28px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .env-mock-title {
+      font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.25);
+      letter-spacing: .1em; text-transform: uppercase; text-align: center;
+    }
+
+    /* ── UI Screens ── */
+    .screens-header { margin-bottom: 3rem; }
+    .screens-grid { display: grid; grid-template-columns: repeat(3,1fr); grid-template-rows: 1fr 1fr; gap: 1px; background: var(--border); border-radius: 4px; overflow: hidden; }
+    .screen-card {
+      background: var(--bg2); padding: 2rem; display: flex; flex-direction: column; gap: 1rem;
+      transition: background .3s; position: relative; overflow: hidden;
+    }
+    .screen-card:hover { background: var(--bg3); }
+    .screen-card-label { font-size: .65rem; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
+    .screen-card-name { font-family: 'Cormorant Garamond', serif; font-size: 1.35rem; font-weight: 300; }
+    .screen-card-desc { font-size: .8rem; color: var(--cream3); line-height: 1.6; }
+    .screen-card-status {
+      font-size: .68rem; letter-spacing: .12em; text-transform: uppercase;
+      padding: .3em .8em; border-radius: 2px; display: inline-block; align-self: flex-start;
+    }
+    .status-ok { background: rgba(41,184,160,0.12); color: #7cd8cc; border: 1px solid rgba(41,184,160,0.25); }
+    .status-err { background: rgba(220,80,60,0.1); color: #e8907e; border: 1px solid rgba(220,80,60,0.2); }
+    .status-wait { background: rgba(201,169,110,0.1); color: var(--gold); border: 1px solid var(--border2); }
+    .screen-mini {
+      width: 100%; border-radius: 8px; overflow: hidden;
+      border: 1px solid var(--border); background: linear-gradient(160deg,#f2f4f7,#e8ecf0);
+      padding: 14px; height: 210px; flex-shrink: 0;
+    }
+    .screen-mini-top {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #dde0e5;
+      font-size: 8px; color: #888;
+    }
+    .screen-mini-title { font-size: 13px; font-weight: 700; text-align: center; margin-bottom: 10px; }
+    .screen-mini-title.blue { color: #1a7abf; }
+    .screen-mini-title.green { color: #2ea84e; }
+    .screen-mini-title.red { color: #e05a3a; }
+    .screen-mini-row { display: flex; align-items: center; justify-content: space-between; font-size: 9px; color: #444; margin: 4px 0; }
+    .screen-mini-check { width: 14px; height: 14px; border-radius: 3px; background: #2ea84e; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 8px; }
+    .screen-mini-bar { height: 6px; background: #d0d4da; border-radius: 6px; overflow: hidden; margin: 8px 0; }
+    .screen-mini-fill { height: 100%; background: linear-gradient(90deg,#29b8a0,#1ec49a); border-radius: 6px; }
+    .screen-mini-btn { background: #29b8a0; color: #fff; font-size: 9px; border-radius: 4px; padding: 5px 14px; text-align: center; margin: 8px auto 0; display: block; width: fit-content; }
+    .screen-mini-keypad { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin: 6px 0; }
+    .screen-mini-key { width: 22px; height: 18px; background: #e0e2e6; border-radius: 3px; font-size: 9px; display: flex; align-items: center; justify-content: center; color: #333; }
+    .screen-mini-input { background: #e8eaee; border-radius: 4px; padding: 5px 8px; font-size: 9px; color: #666; margin-bottom: 6px; display: flex; align-items: center; gap: 4px; }
+    .screen-mini-select-row { background: #e8eaee; border-radius: 4px; padding: 6px 8px; display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 600; color: #222; margin: 4px 0; }
+    .screen-mini-select-check { width: 14px; height: 14px; border-radius: 3px; background: #2ea84e; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 8px; }
+    .screen-mini-printbtn-row { display: flex; gap: 6px; margin-top: 8px; }
+    .screen-mini-printbtn { flex: 1; border-radius: 4px; font-size: 9px; font-weight: 600; padding: 5px; text-align: center; }
+    .screen-mini-printbtn.primary { background: #444; color: #fff; }
+    .screen-mini-printbtn.secondary { background: #d0d4da; color: #555; }
+    .screen-mini-error-title { font-size: 11px; font-weight: 700; color: #e05a3a; text-align: center; margin-bottom: 4px; }
+    .screen-mini-error-sub { font-size: 8px; color: #e05a3a; text-align: center; margin-bottom: 8px; }
+    .screen-mini-badge { display: flex; align-items: center; justify-content: center; margin: 8px 0; }
+    .screen-mini-badge-icon { font-size: 24px; }
+    .screen-hover-accent {
+      position: absolute; bottom: 0; left: 0; height: 2px; width: 0;
+      background: var(--gold); transition: width .5s cubic-bezier(.16,1,.3,1);
+    }
+    .screen-card:hover .screen-hover-accent { width: 100%; }
+
+    /* ── Physical Design ── */
+    #physical { background: var(--bg2); }
+    .physical-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 4rem; align-items: center; margin-top: 3rem; }
+    .physical-iframe-wrap {
+      border-radius: 10px; overflow: hidden;
+      box-shadow: 0 0 0 1px var(--border), 0 32px 80px rgba(0,0,0,.65);
+      position: relative;
+    }
+    .physical-text { }
+    .physical-body { font-size: 1.05rem; color: var(--cream2); line-height: 1.8; margin-bottom: 2rem; }
+
+    /* ── Reflection ── */
+    #reflection { }
+    .reflection-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 1px; background: var(--border); border-radius: 4px; overflow: hidden; margin-top: 3rem; }
+    .reflection-card { background: var(--bg2); padding: 2rem 2.2rem; transition: background .3s; }
+    .reflection-card:hover { background: var(--bg3); }
+    .reflection-num { font-family: 'Cormorant Garamond', serif; font-size: 2.5rem; font-weight: 300; color: var(--gold); opacity: .4; margin-bottom: .8rem; line-height: 1; }
+    .reflection-title { font-size: .85rem; font-weight: 400; color: var(--cream); margin-bottom: .6rem; }
+    .reflection-text { font-size: .82rem; color: var(--cream3); line-height: 1.6; }
+
+    /* ── Back link ── */
+    .back-link {
+      display: inline-flex; align-items: center; gap: .8rem;
+      font-size: .75rem; letter-spacing: .12em; text-transform: uppercase;
+      color: var(--cream3); text-decoration: none;
+      padding: 2rem 3rem; border-bottom: 1px solid var(--border);
+      transition: color .3s, gap .3s; width: 100%;
+      background: var(--bg2);
+    }
+    .back-link:hover { color: var(--gold); gap: 1.2rem; }
+    .back-link svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+    /* ── Footer ── */
+    footer {
+      padding: 1.5rem 3rem; display: flex;
+      justify-content: space-between; align-items: center;
+      border-top: 1px solid var(--border);
+      font-size: .7rem; letter-spacing: .08em; color: var(--cream3);
+    }
+
+    /* ── Reveal / Animations ── */
+    .reveal {
+      opacity: 0; transform: translateY(24px);
+      transition: opacity .8s cubic-bezier(.16,1,.3,1), transform .8s cubic-bezier(.16,1,.3,1);
+    }
+    .reveal.visible { opacity: 1; transform: none; }
+
+    @keyframes fadeUp { to { opacity: 1; transform: none; } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes slideLine {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 900px) {
+      nav { padding: 1.2rem 1.5rem; }
+      .nav-links { display: none; }
+      #hero { grid-template-columns: 1fr; padding: 6rem 1.5rem 3rem; }
+      .hero-right { display: none; }
+      section { padding: 5rem 1.5rem; }
+      #overview, #field { grid-template-columns: 1fr; gap: 3rem; }
+      .empathy-grid { grid-template-columns: 1fr; background: transparent; gap: 1rem; }
+      .journey-stages { grid-template-columns: repeat(3,1fr); }
+      .env-grid { grid-template-columns: 1fr; }
+      .screens-grid { grid-template-columns: 1fr 1fr; }
+      .reflection-grid { grid-template-columns: 1fr; }
+      .physical-grid { grid-template-columns: 1fr; }
+      footer { flex-direction: column; gap: .5rem; text-align: center; }
+      .back-link { padding: 1.5rem; }
+    }
+    @media (max-width: 600px) {
+      .screens-grid { grid-template-columns: 1fr; }
+      .hero-meta { flex-wrap: wrap; gap: 1.5rem; }
+      .phase-row { flex-direction: column; }
+      .phase-pill { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+
+    /* ── Grain overlay (matches index.html) ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 198;
+      pointer-events: none;
+      opacity: 0.032;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+      background-size: 200px 200px;
+    }
+
+    /* ── Hero ambient glow ── */
+    #hero::after {
+      content: '';
+      position: absolute;
+      top: 15%;
+      right: -8%;
+      width: 55%;
+      height: 75%;
+      background: radial-gradient(ellipse at center, rgba(201,169,110,0.04) 0%, transparent 65%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Nav logo hover ── */
+    .nav-logo { transition: color 0.3s; }
+    .nav-logo:hover { color: var(--gold); }
+
+    /* ── Nav link underline slide-in ── */
+    .nav-links a { position: relative; }
+    .nav-links a::after {
+      content: '';
+      position: absolute;
+      bottom: -3px; left: 0;
+      width: 0; height: 1px;
+      background: var(--gold);
+      transition: width 0.3s cubic-bezier(0.16,1,0.3,1);
+    }
+    .nav-links a:hover { color: var(--cream); }
+    .nav-links a:hover::after { width: 100%; }
+
+    /* ── Back link improvements ── */
+    .back-link {
+      padding: 1.5rem 3rem;
+    }
+    .back-link:active { transform: translateX(-2px); }
+
+    /* ── hero-cta active state ── */
+    .hero-cta:active { transform: translateY(1px); }
+
+    /* ── hero-bg-text: outlined stroke style ── */
+
+    /* ── text-wrap improvements ── */
+    .hero-desc { text-wrap: pretty; }
+    .overview-body { text-wrap: pretty; max-width: 58ch; }
+    .hero-name { text-wrap: balance; }
+    .section-title { text-wrap: balance; }
+
+    /* ── Contact socials underline ── */
+    .contact-socials a { position: relative; }
+    .contact-socials a::after {
+      content: '';
+      position: absolute;
+      bottom: -3px; left: 0;
+      width: 0; height: 1px;
+      background: var(--gold);
+      transition: width 0.3s cubic-bezier(0.16,1,0.3,1);
+    }
+    .contact-socials a:hover { color: var(--gold); }
+    .contact-socials a:hover::after { width: 100%; }
+
+    /* ── Overview left col sticky ── */
+    #overview > div:first-child { position: sticky; top: 7rem; }
+
+    /* ── Field left col sticky ── */
+    #field > div:first-child { position: sticky; top: 7rem; }
+
+    /* ── Section commons refinements ── */
+    section { padding: 8rem 3rem; }
+    .section-label { font-size: 0.66rem; letter-spacing: 0.22em; }
+
+    /* ── Process/phase pills: horizontal slide on hover ── */
+    .phase-pill { transition: background 0.25s, padding-left 0.3s cubic-bezier(0.16,1,0.3,1); }
+    .phase-pill:hover { padding-left: 1.6rem; }
+
+    /* ── Obs cards: slide-in on hover ── */
+    .obs-card { transition: background 0.3s, padding-left 0.3s cubic-bezier(0.16,1,0.3,1); }
+    .obs-card:hover { background: var(--bg3); padding-left: 2.4rem; }
+
+    /* ── Reflection cards: bottom accent line ── */
+    .reflection-card { position: relative; overflow: hidden; }
+    .reflection-card::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0;
+      height: 1px; width: 0;
+      background: var(--gold);
+      transition: width 0.5s cubic-bezier(0.16,1,0.3,1);
+    }
+    .reflection-card:hover::after { width: 100%; }
+
+    /* ── sc-accent height: 1px for subtlety ── */
+    .sc-accent { height: 1px !important; }
+
+    /* ── Footer: add legal row ── */
+    .footer-legal { display: flex; gap: 1.5rem; align-items: center; }
+    .footer-legal a { color: var(--cream3); text-decoration: none; transition: color 0.2s; }
+    .footer-legal a:hover { color: var(--gold); }
+
+    /* ── Contact ambient glow ── */
+    #contact { position: relative; overflow: hidden; }
+    #contact::before {
+      content: '';
+      position: absolute;
+      bottom: -20%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 70%;
+      height: 70%;
+      background: radial-gradient(ellipse at center, rgba(201,169,110,0.055) 0%, transparent 65%);
+      pointer-events: none;
+    }
+
+    /* ── Remove border-radius from lang-toggle (2px → rect) ── */
+
+    /* ── journey map: sticky header refinement ── */
+    .stage-head-name { font-size: 0.7rem; letter-spacing: 0.1em; }
+
+    /* ── hmw-block: stronger left accent ── */
+    .hmw-block { border-left-width: 2px; }
+
+    /* ── Responsive: un-stick on mobile ── */
+    @media (max-width: 900px) {
+      #overview > div:first-child,
+      #field > div:first-child { position: static; }
+      section { padding: 5rem 1.5rem; }
+      .back-link { padding: 1.5rem; }
+    }
+
+    /* ── Portfolio visual-system alignment ── */
+    :root {
+      --ink: #f7f8ff;
+      --ink-strong: #ffffff;
+      --muted: rgba(239,241,255,.7);
+      --muted-strong: rgba(247,248,255,.84);
+      --night: #0c101a;
+      --blue: #89a4ff;
+      --cyan: #6ae4ff;
+      --violet: #b29bff;
+      --peach: #ff9e80;
+      --mint: #78edc5;
+      --line: rgba(255,255,255,.16);
+      --line-strong: rgba(255,255,255,.3);
+      --glass-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 -18px 32px -20px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.14), 0 14px 28px -12px rgba(0,0,0,.32), 0 48px 90px -30px rgba(2,6,16,.55);
+      --radius-lg: 32px;
+      --radius-md: 20px;
+      --glass-x: 50%;
+      --glass-y: 20%;
+
+      --bg: #070a11;
+      --bg2: rgba(255,255,255,.015);
+      --bg3: rgba(255,255,255,.045);
+      --cream: #f7f8ff;
+      --cream2: rgba(239,241,255,.74);
+      --cream3: rgba(239,241,255,.54);
+      --gold: #a9bcff;
+      --gold2: rgba(137,164,255,.55);
+      --gold3: rgba(137,164,255,.1);
+      --border: rgba(255,255,255,.1);
+      --border2: rgba(137,164,255,.28);
+    }
+
+    body {
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 13% 4%, rgba(117,143,255,.16), transparent 30rem),
+        radial-gradient(circle at 89% 17%, rgba(218,151,255,.11), transparent 29rem),
+        radial-gradient(circle at 54% 58%, rgba(79,205,214,.08), transparent 39rem),
+        linear-gradient(145deg, #070a11 0%, #111624 47%, #080b12 100%);
+      background-attachment: fixed;
+      color: var(--ink);
+      font-family: "DM Sans", sans-serif;
+      font-weight: 400;
+      line-height: 1.6;
+    }
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      z-index: -2;
+      width: 42vw; height: 42vw;
+      min-width: 430px; min-height: 430px;
+      border-radius: 46% 54% 58% 42% / 43% 43% 57% 57%;
+      filter: blur(90px);
+      opacity: .16;
+      pointer-events: none;
+      animation: drift 20s ease-in-out infinite alternate;
+    }
+    body::before { left: -12vw; top: 28vh; background: linear-gradient(135deg, #6f7cff, #4fe5da); }
+    body::after { right: -13vw; top: 62vh; background: linear-gradient(135deg, #ff7f9e, #9d75ff); animation-delay: -8s; }
+    .grain-layer {
+      position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      opacity: .075;
+      background-image: radial-gradient(circle, rgba(255,255,255,.55) .55px, transparent .75px);
+      background-size: 4px 4px;
+      mask-image: linear-gradient(to bottom, black, transparent 92%);
+      -webkit-mask-image: linear-gradient(to bottom, black, transparent 92%);
+    }
+
+    .cursor { background: #fff; box-shadow: 0 0 8px rgba(255,255,255,.5); mix-blend-mode: difference; }
+    .cursor-ring {
+      width: 34px; height: 34px;
+      border: 1.5px solid rgba(255,255,255,.55);
+      mix-blend-mode: difference;
+      transition: width .3s cubic-bezier(.3,1.2,.4,1), height .3s cubic-bezier(.3,1.2,.4,1), border-color .3s;
+    }
+    .cursor-ring.hover { width: 58px; height: 58px; border-color: rgba(169,188,255,.9); }
+
+    nav {
+      padding: 1.1rem clamp(1.5rem, 5vw, 3.4rem);
+      border-bottom: 1px solid transparent;
+      background: transparent;
+      transition: border-color .4s, background .4s, backdrop-filter .4s;
+    }
+    nav.scrolled {
+      border-color: rgba(255,255,255,.08);
+      background: rgba(12,17,26,.55);
+      backdrop-filter: blur(26px) saturate(1.7) brightness(1.08);
+      -webkit-backdrop-filter: blur(26px) saturate(1.7) brightness(1.08);
+    }
+    .nav-logo {
+      font-family: "Manrope", sans-serif;
+      font-size: 1.15rem; font-weight: 800; letter-spacing: -.02em;
+      color: #fff;
+    }
+    .nav-logo:hover { color: var(--blue); }
+    .nav-right { gap: 2rem; }
+    .nav-links { gap: 2rem; }
+    .nav-links a { font-size: .84rem; letter-spacing: .08em; color: var(--muted); }
+    .nav-links a::after { height: 1.5px; border-radius: 2px; background: linear-gradient(90deg, var(--blue), var(--cyan)); }
+    .nav-links a:hover { color: #fff; }
+    .lang-toggle {
+      gap: 2px; padding: 3px;
+      border: 1px solid rgba(255,255,255,.12); border-radius: 12px;
+      background: rgba(255,255,255,.08);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
+    }
+    .lang-btn {
+      padding: .4em .85em; border-radius: 9px;
+      font-family: "DM Sans", sans-serif; font-weight: 500; letter-spacing: .08em;
+      color: var(--muted);
+    }
+    .lang-btn.active {
+      background: rgba(255,255,255,.2); color: #fff;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 4px 12px rgba(0,0,0,.16);
+    }
+    .lang-divider { width: 0; height: 0; background: transparent; }
+
+    .back-link {
+      padding: 1.4rem clamp(1.5rem, 5vw, 3.4rem);
+      border-bottom: 0; background: transparent;
+      color: var(--muted); font-size: .72rem;
+    }
+    .back-link:hover { color: var(--blue); }
+    .divider { border-top-color: rgba(255,255,255,.08); }
+
+    section {
+      max-width: 1420px; margin-inline: auto;
+      padding: 7rem clamp(1.5rem, 6vw, 5rem);
+      position: relative;
+    }
+    #overview, #empathy, #environment, #reflection { background: transparent !important; }
+    .section-label {
+      font-size: .72rem; letter-spacing: .14em; font-weight: 700;
+      color: var(--blue); margin-bottom: 1.1rem;
+    }
+    .section-title {
+      font-family: "Manrope", sans-serif;
+      font-size: clamp(34px, 4.4vw, 60px); font-weight: 800;
+      line-height: 1; letter-spacing: -.045em; color: #fff;
+    }
+    .section-title em,
+    .hero-name em {
+      font-style: normal;
+      background: linear-gradient(92deg, #b8c8ff 4%, #77e8ff 45%, #d7c2ff 88%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+
+    #hero {
+      min-height: calc(100dvh - 8rem);
+      grid-template-columns: 1.05fr .95fr;
+      padding: 0 clamp(1.5rem, 6vw, 5rem); padding-top: 5rem;
+      gap: 4rem;
+    }
+    #hero::after {
+      top: 12%; right: -8%; width: 60%; height: 78%;
+      background: radial-gradient(ellipse at center, rgba(113,133,255,.12) 0%, transparent 66%);
+      filter: blur(30px);
+    }
+    .hero-bg-text {
+      font-family: "Manrope", sans-serif;
+      font-size: clamp(110px, 16vw, 240px); font-weight: 800;
+      -webkit-text-stroke: 1px rgba(255,255,255,.04);
+      letter-spacing: -.05em;
+    }
+    .hero-tag {
+      font-size: .7rem; letter-spacing: .16em; color: var(--blue);
+      border: 1px solid rgba(137,164,255,.3);
+      background: rgba(137,164,255,.07);
+      padding: .5em 1.1em; border-radius: 999px;
+      backdrop-filter: blur(12px);
+    }
+    .hero-name {
+      font-family: "Manrope", sans-serif;
+      font-size: clamp(52px, 7vw, 104px); font-weight: 800;
+      line-height: .95; letter-spacing: -.055em;
+      color: #fff; text-shadow: 0 12px 40px rgba(0,0,0,.22);
+    }
+    .hero-desc { max-width: 56ch; color: var(--muted); line-height: 1.7; margin-bottom: 2.4rem; }
+    .hero-meta { gap: 2.5rem; margin-bottom: 2.4rem; }
+    .hero-meta-label { color: var(--blue); font-weight: 700; letter-spacing: .16em; }
+    .hero-meta-value { color: var(--muted-strong); font-size: .86rem; }
+    .hero-cta {
+      padding: .85em 1.4em; border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.3);
+      background: linear-gradient(145deg, rgba(255,255,255,.26), rgba(255,255,255,.09));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.48), 0 10px 25px rgba(0,0,0,.18);
+      color: #fff; font-size: .9rem; letter-spacing: .03em; text-transform: none; font-weight: 600;
+      transition: transform .2s, background .2s;
+    }
+    .hero-cta:hover { color: #fff; gap: .8rem; transform: translateY(-2px) scale(1.015); background: linear-gradient(145deg, rgba(255,255,255,.32), rgba(255,255,255,.13)); }
+    /* The route illustration and research panels share the pale teal of the airport case. */
+    #hero::after { background: radial-gradient(ellipse at center, rgba(150,204,192,.16), transparent 66%); }
+    .hero-right { min-width: 0; }
+    .boarding-illustration {
+      width: 100%; max-width: 510px; margin-inline: auto; position: relative; isolation: isolate;
+      padding: clamp(8px, 1.4vw, 22px); overflow: hidden; border-radius: clamp(22px, 3vw, 34px);
+      border: 1px solid rgba(96,137,140,.25);
+      background: radial-gradient(ellipse at 74% 72%, #c6dfd9, transparent 60%),
+        linear-gradient(130deg, #fbfdfd 5%, #e7f1f0 48%, #d8e8e8);
+      box-shadow: inset 0 1px 0 white, 0 18px 42px -26px rgba(46,81,87,.35);
+    }
+    .boarding-illustration::before {
+      content: ""; position: absolute; inset: 0; z-index: -1;
+      background: radial-gradient(rgba(62,99,105,.19) .8px, transparent .9px) 0 0 / 14px 14px;
+      mask-image: linear-gradient(135deg, transparent 10%, black);
+    }
+    .boarding-illustration svg { display: block; width: 100%; height: auto; }
+
+    #overview, #field { gap: clamp(2rem, 5vw, 5rem); }
+    #overview > div, #field > div, .env-grid > div { min-width: 0; }
+    .overview-body strong { color: var(--case-ink); font-weight: 600; }
+    .hmw-block, .design-focus, .quote-block, .observation-cards, .empathy-card, .stage-col,
+    .env-mockup-wrap, .reflection-card {
+      border: 1px solid rgba(97,128,136,.2); border-radius: 22px;
+      background: linear-gradient(145deg, rgba(255,255,255,.94), rgba(247,252,252,.86));
+      box-shadow: inset 0 1px 0 white, 0 12px 28px -22px rgba(48,77,90,.28);
+    }
+    .hmw-block, .quote-block {
+      border-color: #c5dcd9;
+      background: linear-gradient(135deg, #f7fbfa, #e4f1ee);
+    }
+    .hmw-text, .quote-text {
+      font: 600 clamp(1.08rem,1.45vw,1.3rem)/1.58 "Manrope", sans-serif;
+      letter-spacing: -.02em; color: var(--case-ink);
+    }
+    .quote-text { font-weight: 500; }
+    .hmw-label, .quote-src, .design-focus-label, .empathy-section-label, .stage-row-label,
+    .phase-num { color: var(--case-accent); font-weight: 700; }
+    .phase-row {
+      display: flex; flex-wrap: wrap; gap: 8px 16px; border: 0; overflow: visible;
+      padding: 14px 0; border-block: 1px solid var(--border);
+    }
+    .phase-row .phase-pill, .phase-row .phase-pill:hover {
+      flex: 0 1 auto; display: inline-flex; align-items: baseline; gap: 6px;
+      border: 0; padding: 0; background: transparent; text-align: start;
+    }
+    .phase-num { font-family: "Manrope", sans-serif; font-size: .68rem; margin: 0; }
+    .phase-name { color: var(--case-muted); letter-spacing: 0; font-size: .8rem; }
+
+    .observation-cards { gap: 0; overflow: hidden; }
+    .obs-card, .obs-card:hover {
+      padding: clamp(18px, 2.5vw, 30px); gap: 16px; background: transparent;
+    }
+    .obs-card + .obs-card { border-top: 1px solid var(--border); }
+    .obs-icon { width: 36px; height: 36px; border: 1px solid #cee2df; border-radius: 12px; background: #edf6f3; }
+    .obs-title, .reflection-title { color: var(--case-ink); font-size: 1.03rem; font-weight: 700; }
+    .obs-text, .reflection-text { color: var(--case-muted); font-size: .93rem; line-height: 1.7; }
+
+    .empathy-grid, .journey-stages, .reflection-grid { gap: 16px; background: transparent; overflow: visible; }
+    .empathy-card, .reflection-card { padding: clamp(20px, 2.8vw, 36px); }
+    .empathy-card:hover, .reflection-card:hover { background: #fcfefd; }
+    .empathy-who { font-family: "Manrope", sans-serif; font-weight: 700; color: var(--case-ink); letter-spacing: -.025em; }
+    .etag { border-color: #d5dfe2; border-radius: 10px; padding: .38em .76em; background: #f5f8fa; color: var(--case-muted); font-size: .8rem; }
+    .etag.pain { color: #934731; border-color: #efd1c5; background: #fff2eb; }
+    .etag.gain { color: #246653; border-color: #c4dfd2; background: #ebf6ee; }
+    .etag.feel { color: #655378; border-color: #dfd4e9; background: #f6f1fa; }
+    .stage-col { overflow: hidden; min-width: 0; }
+    .stage-head { background: var(--case-tint); border-bottom-color: #cbdfdf; }
+    .stage-head-name { color: var(--case-ink); font-weight: 700; }
+    .stage-head.stage-error { background: #fff0e9; border-bottom-color: #e3baaa; }
+    .stage-error .stage-head-name { color: #934731; }
+    .stage-row-val { color: var(--case-muted); font-size: .82rem; line-height: 1.55; }
+    .emotion-positive { background: #278770; } .emotion-negative { background: #b46049; }
+    .emotion-neutral { background: #617a8b; }
+
+    .env-grid { gap: clamp(1.5rem, 5vw, 4rem); align-items: center; }
+    .env-mockup-inner { gap: 10px; padding: clamp(12px, 3vw, 36px); background: var(--case-tint); }
+    .env-mock-title { color: var(--case-accent); font-size: .72rem; font-weight: 700; }
+    .system-map { margin-top: clamp(2.5rem, 5vw, 4.5rem); scroll-margin-top: 94px; }
+    .system-map-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px 18px; margin-bottom: 14px;
+    }
+    .system-map-bar .section-label {
+      margin: 0; color: var(--case-ink); text-transform: none;
+      font: 700 clamp(1.2rem, 2.3vw, 1.75rem)/1.3 "Manrope", sans-serif; letter-spacing: -.02em;
+    }
+    .map-action {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      min-height: 44px; padding: 6px 12px; border-radius: 10px; border: 1px solid #c7d8d6;
+      background: #f6faf8; color: #25585a; font-family: inherit;
+      font-size: .83rem; font-weight: 650; line-height: 1.3; text-decoration: none; cursor: pointer;
+    }
+    .map-action svg { width: 16px; height: 16px; flex: none; }
+    .map-action:hover { background: #e8f2ef; }
+    .map-action:focus-visible, .map-scroll:focus-visible { outline: 3px solid #29817b; outline-offset: 2px; }
+    .system-visual {
+      padding: clamp(3px, .65vw, 9px); border: 1px solid #bdcfcb; border-radius: 20px;
+      background: linear-gradient(145deg, #eff6f2, #d5e2dc);
+      box-shadow: inset 0 1px 0 #fff, 0 18px 38px -28px #294a51a6;
+    }
+    .system-sheet {
+      isolation: isolate; background: linear-gradient(125deg, #203d43, #142e36 58%, #233a3b);
+    }
+    .system-sheet img { display: block; width: 100%; height: auto; mix-blend-mode: screen; }
+    .system-visual .system-sheet { border-radius: 13px; overflow: hidden; }
+    .map-dialog {
+      position: fixed; inset: 0; margin: auto; padding: 0;
+      width: min(96vw, 1650px); max-width: none; height: 91vh; height: 91dvh; max-height: none;
+      border: 1px solid #a5b9b5; border-radius: 18px; background: #e5eeea; color: #193b3f;
+      box-shadow: 0 24px 80px #102c3566;
+    }
+    .map-dialog[open] { display: flex; flex-direction: column; }
+    .map-dialog::backdrop { background: #0c202ad6; }
+    body:has(.map-dialog[open]) { overflow: hidden; }
+    .map-toolbar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      gap: 8px 16px; padding: 9px 14px; background: #f5f8f5; border-bottom: 1px solid #c9d7d2;
+    }
+    .map-toolbar h3 { font-size: 1rem; font-weight: 700; }
+    .map-actions { display: flex; align-items: center; gap: 5px; }
+    .map-action[aria-pressed="true"] { background: #225b5a; border-color: #225b5a; color: white; }
+    .map-scroll { display: flex; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; container-type: size; }
+    .map-scroll .system-sheet { flex: none; width: 1536px; margin: auto; }
+    .map-scroll.is-fit .system-sheet { width: min(100cqw, 150cqh, 1536px); }
+    @media (max-width: 540px) {
+      .system-visual { border-radius: 14px; }
+      .system-visual .system-sheet { border-radius: 10px; }
+      .map-dialog { width: calc(100vw - 12px); height: calc(100dvh - 18px); border-radius: 12px; }
+      .map-toolbar { padding: 6px 8px; }
+      .map-toolbar .map-action { padding-inline: 7px; }
+    }
+    @media print {
+      .system-map-bar .map-action, .map-dialog { display: none !important; }
+      .system-sheet img { mix-blend-mode: normal; }
+    }
+
+    #ui-screens .screens-header {
+      display: grid; grid-template-columns: 1fr 1fr; align-items: end;
+      column-gap: clamp(28px, 8vw, 112px); margin-bottom: clamp(24px, 3vw, 40px);
+    }
+    #ui-screens .screens-header .section-label { grid-column: 1 / -1; }
+    #ui-screens .section-title, #ui-screens .overview-body { margin: 0; }
+    #ui-screens .overview-body { max-width: 50ch; text-wrap: pretty; }
+
+    .kiosk-options[hidden], .kiosk-gallery .sc[hidden] { display: none; }
+    .kiosk-options { min-width: 0; align-self: start; }
+    .kiosk-group + .kiosk-group { margin-top: 24px; }
+    .kiosk-group-title {
+      padding: 0 12px 8px; color: #506a6c; font-size: .72rem; line-height: 1.35;
+      font-weight: 700; letter-spacing: .08em;
+    }
+    .kiosk-tab {
+      appearance: none; display: flex; align-items: center; gap: 13px; width: 100%; min-height: 46px;
+      border: 1px solid transparent; border-radius: 11px; padding: 8px 12px;
+      background: transparent; color: #344f54; text-align: start; font: inherit;
+      font-size: .94rem; font-weight: 600; cursor: pointer;
+      transition: background-color .18s ease, color .18s ease, border-color .18s ease;
+    }
+    .kiosk-tab + .kiosk-tab { margin-top: 3px; }
+    .kiosk-marker {
+      display: grid; place-items: center; width: 27px; height: 27px; flex: none;
+      border: 1px solid #c8d9d9; border-radius: 8px; color: #4f6f71;
+      font-size: .71rem; line-height: 1; font-variant-numeric: tabular-nums;
+    }
+    .kiosk-marker svg { width: 15px; height: 15px; }
+    .kiosk-tab[aria-selected="true"] { background: #18585a; color: #fff; }
+    .kiosk-tab[aria-selected="true"] .kiosk-marker { color: #effaf7; border-color: #80aaab; }
+    @media (hover: hover) {
+      .kiosk-tab:not([aria-selected="true"]):hover { background: #e6efee; }
+    }
+    .kiosk-tab:focus-visible, .kiosk-gallery .sc:focus-visible {
+      outline: 3px solid #227c80; outline-offset: 3px;
+    }
+    .kiosk-gallery.is-ready {
+      display: grid; grid-template-columns: clamp(185px, 21%, 250px) minmax(0, 1fr);
+      gap: clamp(24px, 4vw, 58px); align-items: start;
+    }
+    .kiosk-gallery .sc-grid { display: grid; gap: 22px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kiosk-gallery.is-ready .sc-grid { display: block; min-width: 0; }
+    .kiosk-gallery .sc { min-width: 0; }
+    .kiosk-stage {
+      display: grid; place-items: center; padding: clamp(14px, 2.4vw, 32px);
+      border: 1px solid #c0d5d3; border-radius: 22px;
+      background: radial-gradient(ellipse at 12% 0%, #f1f8f5, transparent 65%),
+        linear-gradient(145deg, #e0ede9, #c8dcd9);
+    }
+    .kiosk-frame {
+      width: min(100%, 750px); padding: clamp(3px, .5vw, 7px); border-radius: 15px;
+      background: linear-gradient(155deg, #5d7474, #344a4b 64%, #526967);
+      box-shadow: inset 0 1px 0 #ffffff75, 0 12px 22px -16px #163c3f88;
+    }
+    .kiosk-frame > svg { display: block; border-radius: 9px; width: 100%; height: auto; }
+    .kiosk-gallery .sc-info { padding: clamp(14px, 1.5vw, 22px) 2px 0; }
+    .kiosk-gallery .sc-name { color: var(--case-ink); font: 720 clamp(1.12rem, 1.8vw, 1.4rem)/1.4 "Manrope", sans-serif; }
+    .kiosk-gallery .sc-desc { max-width: 70ch; margin-top: 5px; color: var(--case-muted); font-size: .94rem; line-height: 1.65; }
+    @media (prefers-reduced-motion: no-preference) {
+      .kiosk-gallery.is-ready .sc:not([hidden]) { animation: kiosk-screen-in .23s ease-out; }
+      @keyframes kiosk-screen-in { from { opacity: .6; transform: translateY(3px); } }
+    }
+    @media (max-width: 760px) {
+      #ui-screens .screens-header { grid-template-columns: 1fr; }
+      #ui-screens .overview-body { margin-top: 14px; }
+      .kiosk-gallery.is-ready, .kiosk-gallery .sc-grid { grid-template-columns: minmax(0, 1fr); gap: 15px; }
+      .kiosk-options { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+      .kiosk-group { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; align-content: start; }
+      .kiosk-group + .kiosk-group { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+      .kiosk-group-title { grid-column: 1 / -1; padding: 0 2px 2px; letter-spacing: .04em; }
+      .kiosk-tab {
+        min-height: 44px; padding: 5px 3px; justify-content: center; text-align: center;
+        border-color: #d2dedd; background: #f7faf9; font-size: .8rem; line-height: 1.22;
+      }
+      .kiosk-tab + .kiosk-tab { margin-top: 0; }
+      .kiosk-tab .kiosk-marker { display: none; }
+    }
+    @media (max-width: 540px) {
+      .kiosk-options { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+      .kiosk-stage { padding: 6px; border-radius: 15px; }
+      .kiosk-frame { border-radius: 10px; }
+      .kiosk-frame > svg { border-radius: 7px; }
+    }
+    @media print {
+      #ui-screens .kiosk-options { display: none; }
+      .kiosk-gallery.is-ready, .kiosk-gallery.is-ready .sc-grid { display: block; }
+      #ui-screens .sc, #ui-screens .sc[hidden] { display: block; margin: 1rem 0; break-inside: avoid; animation: none; }
+      #ui-screens .reveal { opacity: 1; transform: none; }
+    }
+    .reflection-card::after { display: none; }
+    .reflection-num { font-family: "Manrope", sans-serif; font-size: 1.6rem; font-weight: 700; opacity: 1; color: var(--case-accent); }
+
+    footer {
+      padding: 1.5rem clamp(1.5rem, 5vw, 3.4rem);
+      border-top-color: rgba(255,255,255,.08);
+      color: var(--muted); letter-spacing: .04em;
+    }
+    .footer-legal a { color: var(--muted); }
+    .footer-legal a:hover { color: var(--blue); }
+
+    html[lang="zh"] body { font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; }
+    html[lang="zh"] .hero-name,
+    html[lang="zh"] .section-title,
+    html[lang="zh"] .hmw-text { font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; letter-spacing: -.015em; }
+
+    @keyframes drift { from { transform: translate3d(-2vw,-2vh,0) rotate(-8deg); } to { transform: translate3d(8vw,8vh,0) rotate(12deg); } }
+
+    @media (hover: none), (pointer: coarse) {
+      body { cursor: auto; }
+      .cursor, .cursor-ring { display: none; }
+    }
+    @media (max-width: 1100px) {
+      .journey-stages { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 900px) {
+      nav { padding: 1rem 1.4rem; }
+      #hero { grid-template-columns: 1fr; padding: 6rem 1.4rem 3rem; }
+      section { padding: 4.5rem 1.4rem; }
+      #overview, #field { grid-template-columns: 1fr; gap: 2.5rem; }
+      .hero-right { display: flex; }
+      .boarding-illustration { max-width: 440px; }
+      .phase-row { flex-direction: row; }
+      .empathy-grid, .env-grid, .reflection-grid { grid-template-columns: 1fr; }
+      .back-link { padding: 1.4rem; }
+    }
+    @media (max-width: 600px) {
+      .journey-stages { grid-template-columns: 1fr; }
+      .stage-head { text-align: start; padding: .85rem 1.15rem; }
+      .stage-body { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem 1.1rem; }
+      .stage-body > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+      .boarding-illustration { max-width: 365px; }
+      .hmw-block, .design-focus, .quote-block { padding: 20px; }
+      .footer-legal { flex-wrap: wrap; justify-content: center; }
+    }
+  </style>
+  <link rel="stylesheet" href="case-study.css">
+</head>
+<body>
+
+
+<!-- Cursor -->
+
+<!-- Nav -->
+<a class="case-skip" href="#hero" data-en="Skip to case study" data-zh="跳至案例正文">Skip to case study</a>
+<nav id="nav" aria-label="Case study navigation">
+  <a href="index.html" class="nav-logo"><span class="case-mark" aria-hidden="true">X</span><span>Xu Wang</span></a>
+  <div class="nav-right">
+    <button class="case-contents" type="button" aria-expanded="false" aria-controls="case-chapters" data-en="Sections" data-zh="章节">Sections</button>
+      <ul class="nav-links" id="case-chapters">
+      <li><a href="#overview" data-zh="概览" data-en="Overview">Overview</a></li>
+      <li><a href="#field" data-zh="研究" data-en="Research">Research</a></li>
+      <li><a href="#empathy" data-zh="共情" data-en="Empathy">Empathy</a></li>
+      <li><a href="#journey" data-zh="旅程" data-en="Journey">Journey</a></li>
+      <li><a href="#environment" data-zh="环境设计" data-en="Environment">Environment</a></li>
+      <li><a href="#ui-screens" data-zh="界面" data-en="UI">UI</a></li>
+      <li><a href="#reflection" data-zh="反思" data-en="Reflection">Reflection</a></li>
+    </ul>
+    <div class="lang-toggle" role="group" aria-label="Choose language">
+      <button class="lang-btn active" id="btnEn" type="button" lang="en" aria-label="English">EN</button>
+      <div class="lang-divider"></div>
+      <button class="lang-btn" id="btnZh" type="button" lang="zh" aria-label="中文">中文</button>
+    </div>
+  </div>
+</nav>
+
+<!-- Back link -->
+<a href="index.html#work" class="back-link">
+  <svg viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+  <span data-zh="返回作品集" data-en="Back to Work">Back to Work</span>
+</a>
+
+<!-- ======================== HERO ======================== -->
+<section id="hero">
+  <div class="hero-bg-text" data-zh="机场" data-en="AIRPORT">AIRPORT</div>
+
+  <div class="hero-left">
+    <span class="hero-tag" data-zh="UX 研究 · 智能环境 · UI 设计" data-en="UX Research · Smart Environment · UI Design">
+      UX Research · Smart Environment · UI Design
+    </span>
+    <h1 class="hero-name">
+      <span data-zh="SNA<br><em>智能值机系统</em>" data-en="SNA<br><em>Smart Check-in</em>">
+        SNA<br><em>Smart Check-in</em>
+      </span>
+    </h1>
+    <p class="hero-desc"
+      data-zh="为约翰·韦恩机场设计的智能自助值机系统，整合自动故障处理与行李自动转运，彻底消除旅客因值机错误被迫重新排队的困境。"
+      data-en="A smart self-check-in system for John Wayne Airport that integrates automatic troubleshooting and baggage transport — eliminating the frustration of kiosk errors forcing passengers back into counter lines.">
+      A smart self-check-in system for John Wayne Airport that integrates automatic troubleshooting and baggage transport — eliminating the frustration of kiosk errors forcing passengers back into counter lines.
+    </p>
+    <div class="hero-meta">
+      <div class="hero-meta-item">
+        <span class="hero-meta-label" data-zh="项目类型" data-en="Type">Type</span>
+        <span class="hero-meta-value" data-zh="学术研究项目" data-en="Academic Project">Academic Project</span>
+      </div>
+      <div class="hero-meta-item">
+        <span class="hero-meta-label" data-zh="时间" data-en="Year">Year</span>
+        <span class="hero-meta-value">Winter 2026</span>
+      </div>
+      <div class="hero-meta-item">
+        <span class="hero-meta-label" data-zh="角色" data-en="Role">Role</span>
+        <span class="hero-meta-value" data-zh="独立研究员 / 设计师" data-en="Solo Researcher &amp; Designer">Solo Researcher &amp; Designer</span>
+      </div>
+    </div>
+    <a href="#overview" class="hero-cta">
+      <span data-zh="阅读案例" data-en="Read Case Study">Read Case Study</span>
+      <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+    </a>
+  </div>
+
+  <!-- Hero right: boarding pass + suitcase -->
+  <div class="hero-right">
+    <div class="boarding-illustration">
+      <svg viewBox="0 0 460 400" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="boarding-art-title">
+        <title id="boarding-art-title" data-en="SNA boarding pass and checked luggage" data-zh="SNA 登机牌与托运行李">SNA boarding pass and checked luggage</title>
+        <defs>
+          <linearGradient id="luggage-shell" x1="0" y1="0" x2="100%" y2="100%">
+            <stop stop-color="#d4e9e1"/><stop offset=".45" stop-color="#92c5ba"/><stop offset="1" stop-color="#639e96"/>
+          </linearGradient>
+          <filter id="s1"><feGaussianBlur stdDeviation="14"/></filter>
+          <filter id="s2"><feGaussianBlur stdDeviation="6"/></filter>
+        </defs>
+
+        <!-- Route and soft reflection behind the travel documents -->
+        <path d="M 38 320 C 106 340 175 302 180 245 S 197 89 287 79 S 372 99 420 45" fill="none" stroke="#93b7b1" stroke-width="1.2" stroke-dasharray="3 6"/>
+        <g fill="#f3faf8" stroke="#77a099"><circle cx="38" cy="320" r="3.2"/><circle cx="420" cy="45" r="3.2"/></g>
+        <ellipse cx="230" cy="200" rx="180" ry="150" fill="rgba(45,101,98,0.06)" filter="url(#s1)"/>
+
+        <!-- ═══ SUITCASE (bottom-right, slightly rotated) ═══ -->
+        <g transform="translate(236,150) rotate(6)">
+          <!-- Drop shadow -->
+          <rect x="4" y="6" width="170" height="190" rx="14" fill="rgba(41,86,82,0.24)" filter="url(#s2)"/>
+          <!-- Body -->
+          <rect width="170" height="190" rx="14"
+                fill="url(#luggage-shell)" stroke="#427c76" stroke-width="1.5" opacity="0.95"/>
+          <!-- Corner trim lines -->
+          <rect x="10" y="10" width="150" height="170" rx="10"
+                fill="none" stroke="rgba(45,101,98,0.18)" stroke-width="0.8"/>
+          <!-- Pressed ribs on the metal shell -->
+          <path d="M 32 24 V 74 M 55 24 V 74 M 78 24 V 74 M 101 24 V 74 M 124 24 V 74 M 147 24 V 74 M 32 116 V 165 M 55 116 V 165 M 101 132 V 165 M 124 116 V 165 M 147 116 V 165" stroke="#e8f5ef" opacity=".62" stroke-linecap="round" stroke-width="4"/>
+          <!-- Horizontal mid-stripe -->
+          <rect x="0" y="85" width="170" height="20" rx="0"
+                fill="rgba(45,101,98,0.08)" stroke="rgba(45,101,98,0.25)" stroke-width="0.7"/>
+          <!-- Zipper dots along mid-stripe -->
+          <circle cx="22" cy="95" r="2" fill="rgba(45,101,98,0.45)"/>
+          <circle cx="34" cy="95" r="2" fill="rgba(45,101,98,0.45)"/>
+          <circle cx="46" cy="95" r="2" fill="rgba(45,101,98,0.45)"/>
+          <circle cx="58" cy="95" r="2" fill="rgba(45,101,98,0.45)"/>
+          <circle cx="70" cy="95" r="2" fill="rgba(45,101,98,0.45)"/>
+          <circle cx="82" cy="95" r="2" fill="rgba(45,101,98,0.45)"/>
+          <circle cx="94" cy="95" r="2" fill="rgba(45,101,98,0.45)"/>
+          <circle cx="106" cy="95" r="2" fill="rgba(45,101,98,0.45)"/>
+          <circle cx="118" cy="95" r="2" fill="rgba(45,101,98,0.45)"/>
+          <circle cx="130" cy="95" r="2" fill="rgba(45,101,98,0.45)"/>
+          <circle cx="142" cy="95" r="2" fill="rgba(45,101,98,0.45)"/>
+          <!-- Handle bracket (top centre) -->
+          <path d="M 58 0 L 58 -18 Q 85 -30 112 -18 L 112 0"
+                fill="none" stroke="#285f5e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+          <!-- Handle grip highlight -->
+          <path d="M 68 -18 Q 85 -26 102 -18"
+                fill="none" stroke="rgba(45,101,98,0.4)" stroke-width="1.2" stroke-linecap="round"/>
+          <!-- Wheels -->
+          <circle cx="30" cy="192" r="10" fill="#486562" stroke="#285f5e" stroke-width="1.5" opacity="0.9"/>
+          <circle cx="30" cy="192" r="4" fill="rgba(45,101,98,0.2)" stroke="rgba(45,101,98,0.5)" stroke-width="1"/>
+          <circle cx="140" cy="192" r="10" fill="#486562" stroke="#285f5e" stroke-width="1.5" opacity="0.9"/>
+          <circle cx="140" cy="192" r="4" fill="rgba(45,101,98,0.2)" stroke="rgba(45,101,98,0.5)" stroke-width="1"/>
+          <!-- Lock clasp (centre) -->
+          <rect x="74" y="108" width="22" height="16" rx="4"
+                fill="rgba(45,101,98,0.1)" stroke="#285f5e" stroke-width="1.2"/>
+          <rect x="80" y="104" width="10" height="6" rx="3"
+                fill="none" stroke="#285f5e" stroke-width="1.2"/>
+          <circle cx="85" cy="116" r="2" fill="#285f5e" opacity="0.7"/>
+          <!-- Luggage tag dangling off handle -->
+          <line x1="85" y1="-18" x2="82" y2="-38" stroke="rgba(45,101,98,0.5)" stroke-width="0.8"/>
+          <rect x="72" y="-52" width="20" height="14" rx="3"
+                fill="#fcfefd" stroke="rgba(45,101,98,0.5)" stroke-width="0.8"/>
+          <rect x="76" y="-49" width="8" height="2" rx="1" fill="rgba(45,101,98,0.5)"/>
+          <rect x="76" y="-45" width="12" height="2" rx="1" fill="rgba(45,101,98,0.3)"/>
+        </g>
+
+        <!-- ═══ BOARDING PASS CARD (left, slightly tilted) ═══ -->
+        <g transform="translate(28,87) rotate(-6) scale(1.13)">
+          <!-- Drop shadow -->
+          <rect x="3" y="5" width="200" height="118" rx="10" fill="rgba(38,77,81,0.19)" filter="url(#s2)"/>
+          <!-- Card body -->
+          <rect width="200" height="118" rx="10"
+                fill="#fcfefd" stroke="rgba(45,101,98,0.45)" stroke-width="1.2"/>
+          <!-- Boarding pass header -->
+          <rect width="200" height="26" rx="10" fill="rgba(45,101,98,0.14)"/>
+          <rect y="18" width="200" height="8" fill="rgba(45,101,98,0.14)"/>
+          <!-- "BOARDING PASS" label -->
+          <text x="12" y="16" font-family="monospace" font-weight="bold" font-size="8" letter-spacing="1" fill="#375f5e">BOARDING PASS</text>
+          <!-- Gate badge -->
+          <rect x="152" y="6" width="36" height="14" rx="4"
+                fill="rgba(45,101,98,0.12)" stroke="rgba(45,101,98,0.45)" stroke-width="0.8"/>
+          <text x="170" y="16" text-anchor="middle" font-family="monospace" font-size="8" font-weight="bold" fill="#285f5e">B14</text>
+          <!-- Flight route -->
+          <text x="14" y="52" font-family="monospace" font-size="16" font-weight="bold" fill="#285f5e" opacity="0.95">SNA</text>
+          <text x="86" y="50" text-anchor="middle" font-family="monospace" font-size="10" fill="#476966">→</text>
+          <text x="110" y="52" font-family="monospace" font-size="16" font-weight="bold" fill="#285f5e" opacity="0.75">SEA</text>
+          <!-- Sub-labels -->
+          <text x="14" y="62" font-family="monospace" font-size="7" fill="#476966">FROM</text>
+          <text x="110" y="62" font-family="monospace" font-size="7" fill="#476966">TO</text>
+          <!-- Horizontal rule -->
+          <line x1="12" y1="70" x2="188" y2="70" stroke="#a4b8b5" stroke-width="0.8" stroke-dasharray="4 3"/>
+          <!-- Info fields -->
+          <text x="14" y="84" font-family="monospace" font-size="7" fill="#476966">PASSENGER</text>
+          <rect x="14" y="87" width="60" height="5" rx="1.5" fill="#bdcecc"/>
+          <text x="100" y="84" font-family="monospace" font-size="7" fill="#476966">SEAT</text>
+          <text x="100" y="95" font-family="monospace" font-size="10" font-weight="bold" fill="#285f5e" opacity="0.8">22A</text>
+          <!-- Perforation tear line -->
+          <line x1="146" y1="26" x2="146" y2="118" stroke="#9fb5b1" stroke-width="0.7" stroke-dasharray="5 4"/>
+          <!-- Barcode area -->
+          <rect x="150" y="46" width="2.5" height="58" rx="0.4" fill="rgba(45,101,98,0.55)"/>
+          <rect x="154.5" y="46" width="1.5" height="58" rx="0.4" fill="rgba(45,101,98,0.38)"/>
+          <rect x="158" y="46" width="3" height="58" rx="0.4" fill="rgba(45,101,98,0.55)"/>
+          <rect x="163" y="46" width="1.5" height="58" rx="0.4" fill="rgba(45,101,98,0.42)"/>
+          <rect x="166.5" y="46" width="2.5" height="58" rx="0.4" fill="rgba(45,101,98,0.55)"/>
+          <rect x="171" y="46" width="1.5" height="58" rx="0.4" fill="rgba(45,101,98,0.38)"/>
+          <rect x="174.5" y="46" width="3" height="58" rx="0.4" fill="rgba(45,101,98,0.55)"/>
+          <rect x="179.5" y="46" width="2" height="58" rx="0.4" fill="rgba(45,101,98,0.42)"/>
+          <rect x="183.5" y="46" width="1.5" height="58" rx="0.4" fill="rgba(45,101,98,0.35)"/>
+          <rect x="187" y="46" width="1" height="58" rx="0.4" fill="rgba(45,101,98,0.45)"/>
+        </g>
+
+        <!-- Subtle corner registration marks -->
+        <line x1="18" y1="18" x2="38" y2="18" stroke="rgba(45,101,98,0.1)" stroke-width="0.7"/>
+        <line x1="18" y1="18" x2="18" y2="38" stroke="rgba(45,101,98,0.1)" stroke-width="0.7"/>
+        <line x1="442" y1="18" x2="422" y2="18" stroke="rgba(45,101,98,0.1)" stroke-width="0.7"/>
+        <line x1="442" y1="18" x2="442" y2="38" stroke="rgba(45,101,98,0.1)" stroke-width="0.7"/>
+        <line x1="18" y1="382" x2="38" y2="382" stroke="rgba(45,101,98,0.1)" stroke-width="0.7"/>
+        <line x1="18" y1="382" x2="18" y2="362" stroke="rgba(45,101,98,0.1)" stroke-width="0.7"/>
+        <line x1="442" y1="382" x2="422" y2="382" stroke="rgba(45,101,98,0.1)" stroke-width="0.7"/>
+        <line x1="442" y1="382" x2="442" y2="362" stroke="rgba(45,101,98,0.1)" stroke-width="0.7"/>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- ======================== OVERVIEW ======================== -->
+<section id="overview">
+  <div>
+    <p class="section-label reveal" data-zh="项目背景" data-en="Project Background">Project Background</p>
+    <h2 class="section-title reveal">
+      <span data-zh="研究<br>起点与<br><em>问题</em>" data-en="Context<br>&amp; the<br><em>Problem</em>">
+        Context<br>&amp; the<br><em>Problem</em>
+      </span>
+    </h2>
+
+    <div class="phase-row reveal" style="margin-top: 3rem;">
+      <div class="phase-pill">
+        <span class="phase-num">01</span>
+        <span class="phase-name" data-zh="田野观察" data-en="Field Study">Field Study</span>
+      </div>
+      <div class="phase-pill">
+        <span class="phase-num">02</span>
+        <span class="phase-name" data-zh="用户访谈" data-en="Interviews">Interviews</span>
+      </div>
+      <div class="phase-pill">
+        <span class="phase-num">03</span>
+        <span class="phase-name" data-zh="共情地图" data-en="Empathy Maps">Empathy Maps</span>
+      </div>
+      <div class="phase-pill">
+        <span class="phase-num">04</span>
+        <span class="phase-name" data-zh="旅程地图" data-en="Journey Map">Journey Map</span>
+      </div>
+      <div class="phase-pill">
+        <span class="phase-num">05</span>
+        <span class="phase-name" data-zh="原型设计" data-en="Prototyping">Prototyping</span>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <p class="overview-body reveal"
+      data-zh="本项目延续了我在秋季学期对约翰·韦恩机场空间与技术设计如何影响旅客体验的研究。在实地研究中，我聚焦于旅客在机场的移动路径，以及问题在流程中的发生节点。"
+      data-en="This project builds on research conducted in the fall term studying how space and technology design affect passenger experience at John Wayne Airport (SNA) in Irvine. I focused on how passengers move through the airport and where friction points emerge in the process.">
+      This project builds on research conducted in the fall term studying how space and technology design affect passenger experience at John Wayne Airport (SNA) in Irvine. I focused on how passengers move through the airport and where friction points emerge in the process.
+    </p>
+    <p class="overview-body reveal"
+      data-zh="研究发现，旅客在使用自助值机设备时频繁遭遇屏幕卡死或因行李托运要求被迫返回人工柜台等问题。这一现象揭示了系统在可靠性与实时支持上的明显缺口。"
+      data-en="I discovered that passengers frequently encounter frozen screens or are sent back to staffed counters due to baggage drop requirements — revealing a clear gap in system reliability and real-time support.">
+      I discovered that passengers frequently encounter frozen screens or are sent back to staffed counters due to baggage drop requirements — revealing a clear gap in system reliability and real-time support.
+    </p>
+
+    <div class="hmw-block reveal">
+      <span class="hmw-label" data-zh="问题陈述" data-en="Problem Statement">Problem Statement</span>
+      <p class="hmw-text"
+        data-zh="我们如何帮助约翰·韦恩机场的旅客——当值机系统报错、行李规则迫使他们中断流程、再次等待柜台排队时——减轻他们所承受的压力？"
+        data-en="How might we help passengers at John Wayne Airport who experience stress when kiosk errors occur and baggage rules force them to stop their progress and wait in counter lines again?">
+        How might we help passengers at John Wayne Airport who experience stress when kiosk errors occur and baggage rules force them to stop their progress and wait in counter lines again?
+      </p>
+    </div>
+
+    <div class="design-focus reveal">
+      <span class="design-focus-label" data-zh="设计焦点" data-en="Design Focus">Design Focus</span>
+      <p class="design-focus-text"
+        data-zh="在约翰·韦恩机场打造一个智能自助值机区域，整合自动帮助功能与行李自动化处理，为旅客提供顺畅、轻松的机场登机体验。"
+        data-en="Create a smart self-check-in area at John Wayne Airport that combines automatic assistance and baggage care to provide a smooth, stress-free trip for passengers at the terminal.">
+        Create a smart self-check-in area at John Wayne Airport that combines automatic assistance and baggage care to provide a smooth, stress-free trip for passengers at the terminal.
+      </p>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- ======================== FIELD STUDY ======================== -->
+<section id="field">
+  <div>
+    <p class="section-label reveal" data-zh="01 — 发现" data-en="01 — Discover">01 — Discover</p>
+    <h2 class="section-title reveal">
+      <span data-zh="田野<br>观察与<br><em>访谈</em>" data-en="Field<br>Study &amp;<br><em>Research</em>">
+        Field<br>Study &amp;<br><em>Research</em>
+      </span>
+    </h2>
+    <div class="quote-block reveal" style="margin-top: 2.5rem;">
+      <p class="quote-text"
+        data-zh="&ldquo;他再次点击屏幕，身体重心在左右脚之间来回转移，不知道下一步该怎么办。最终，他放弃了，重新走向柜台排队。&rdquo;"
+        data-en="&ldquo;He tapped again, shifting his weight from left foot to right, uncertain what to do next. Finally, he gave up and rejoined the counter line.&rdquo;">
+        "He tapped again, shifting his weight from left foot to right, uncertain what to do next. Finally, he gave up and rejoined the counter line."
+      </p>
+      <span class="quote-src" data-zh="— 约翰·韦恩机场观察与田野笔记" data-en="— Field Observation Notes, John Wayne Airport">
+        — Field Observation Notes, John Wayne Airport
+      </span>
+    </div>
+  </div>
+
+  <div>
+    <div class="observation-cards reveal">
+      <div class="obs-card">
+        <div class="obs-icon">🗺️</div>
+        <div>
+          <div class="obs-title" data-zh="环境分析" data-en="Environment Analysis">Environment Analysis</div>
+          <p class="obs-text"
+            data-zh="值机区是航站楼的核心入口，旅客、航空公司员工与机场地勤在此共处。高时间压力与设备的刚性数字逻辑共同塑造了这一空间的体验。"
+            data-en="The check-in zone is the terminal's first touchpoint — shared by travelers, airline staff, and airport agents. High time pressure and the rigid digital logic of kiosk interfaces together define the experience.">
+            The check-in zone is the terminal's first touchpoint — shared by travelers, airline staff, and airport agents. High time pressure and the rigid digital logic of kiosk interfaces together define the experience.
+          </p>
+        </div>
+      </div>
+      <div class="obs-card">
+        <div class="obs-icon">📱</div>
+        <div>
+          <div class="obs-title" data-zh="关键发现：值机中断" data-en="Key Finding: Check-in Interruption">Key Finding: Check-in Interruption</div>
+          <p class="obs-text"
+            data-zh="旅客选择自助设备是为了节省时间，但行李托运要求或设备报错却迫使大量旅客中断流程，重新回到柜台排队——这打破了他们对流程快速顺畅的预期，显著加剧了焦虑情绪。"
+            data-en="Passengers choose self-service to save time, yet baggage-drop requirements or kiosk errors force many back to counter lines — breaking their expected fast, seamless flow and significantly amplifying frustration.">
+            Passengers choose self-service to save time, yet baggage-drop requirements or kiosk errors force many back to counter lines — breaking their expected fast, seamless flow and significantly amplifying frustration.
+          </p>
+        </div>
+      </div>
+      <div class="obs-card">
+        <div class="obs-icon">👁️</div>
+        <div>
+          <div class="obs-title" data-zh="环境痛点" data-en="Physical Space Observations">Physical Space Observations</div>
+          <p class="obs-text"
+            data-zh="从停车场出电梯后标识不清晰，导致方向感缺失；大厅座位有限；自助设备旁缺少足够的等待与操作空间；托运行李无法在值机设备处完成处理。"
+            data-en="Signage is not visible from elevator exits. Limited seating in the lobby. Self-check-in kiosks allow boarding pass printing but checked baggage must still be processed at the staffed counter — a fundamental friction point.">
+            Signage is not visible from elevator exits. Limited seating in the lobby. Self-check-in kiosks allow boarding pass printing but checked baggage must still be processed at the staffed counter — a fundamental friction point.
+          </p>
+        </div>
+      </div>
+      <div class="obs-card">
+        <div class="obs-icon">🤝</div>
+        <div>
+          <div class="obs-title" data-zh="访谈洞察：操作员视角" data-en="Interview Insight: Operator Perspective">Interview Insight: Operator Perspective</div>
+          <p class="obs-text"
+            data-zh="机场工作人员在高峰时段面临巨大的支持压力。他们往往在设备已出现问题后才得知情况，导致反应滞后。手动重置硬件、引导旅客到柜台占据了大量时间，而这些本可以通过自动化系统解决。"
+            data-en="Airport staff face intense support pressure during peak hours — often learning of kiosk failures only after they occur. Manually resetting hardware and redirecting passengers consumes time that automated systems could reclaim.">
+            Airport staff face intense support pressure during peak hours — often learning of kiosk failures only after they occur. Manually resetting hardware and redirecting passengers consumes time that automated systems could reclaim.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- ======================== EMPATHY MAPS ======================== -->
+<section id="empathy">
+  <div style="max-width: 600px;">
+    <p class="section-label reveal" data-zh="02 — 定义" data-en="02 — Define">02 — Define</p>
+    <h2 class="section-title reveal">
+      <span data-zh="用户<br><em>共情地图</em>" data-en="User<br><em>Empathy Maps</em>">
+        User<br><em>Empathy Maps</em>
+      </span>
+    </h2>
+    <p class="overview-body reveal" style="margin-top:1.5rem;"
+      data-zh="通过构建两类核心用户的共情地图，我深入理解了旅客与机场操作员在值机场景下的思维、感受、行为与需求。"
+      data-en="By mapping two distinct user types, I developed a nuanced understanding of the mental models, emotional states, and unmet needs driving each side of the check-in experience.">
+      By mapping two distinct user types, I developed a nuanced understanding of the mental models, emotional states, and unmet needs driving each side of the check-in experience.
+    </p>
+  </div>
+
+  <div class="empathy-grid">
+    <!-- Passenger -->
+    <div class="empathy-card reveal">
+      <div class="empathy-who" data-zh="旅客" data-en="Passenger">Passenger</div>
+
+      <div class="empathy-section-label" data-zh="内心想法" data-en="Thinks">Thinks</div>
+      <div class="empathy-tags">
+        <span class="etag" data-zh="值机机器真的更快吗？" data-en="Is the kiosk actually faster?">Is the kiosk actually faster?</span>
+        <span class="etag" data-zh="为什么屏幕卡了？" data-en="Why is the screen frozen?">Why is the screen frozen?</span>
+        <span class="etag" data-zh="能赶上飞机吗？" data-en="Will I make my flight?">Will I make my flight?</span>
+      </div>
+
+      <div class="empathy-section-label" data-zh="情绪感受" data-en="Feels">Feels</div>
+      <div class="empathy-tags">
+        <span class="etag feel" data-zh="沮丧" data-en="Frustrated">Frustrated</span>
+        <span class="etag feel" data-zh="犹豫" data-en="Hesitant">Hesitant</span>
+        <span class="etag feel" data-zh="急迫" data-en="Rushed">Rushed</span>
+        <span class="etag feel" data-zh="焦虑" data-en="Anxious">Anxious</span>
+      </div>
+
+      <div class="empathy-section-label" data-zh="痛点" data-en="Pains">Pains</div>
+      <div class="empathy-tags">
+        <span class="etag pain" data-zh="屏幕卡死无响应" data-en="Frozen / unresponsive screen">Frozen / unresponsive screen</span>
+        <span class="etag pain" data-zh="被迫重新排柜台队" data-en="Forced to re-queue at counter">Forced to re-queue at counter</span>
+        <span class="etag pain" data-zh="行李托运流程不清晰" data-en="Unclear baggage drop process">Unclear baggage drop process</span>
+        <span class="etag pain" data-zh="登机前时间压力大" data-en="Time pressure before boarding">Time pressure before boarding</span>
+      </div>
+
+      <div class="empathy-section-label" data-zh="期望收益" data-en="Gains">Gains</div>
+      <div class="empathy-tags">
+        <span class="etag gain" data-zh="快速自助值机" data-en="Fast self check-in">Fast self check-in</span>
+        <span class="etag gain" data-zh="清晰的逐步引导" data-en="Clear step-by-step feedback">Clear step-by-step feedback</span>
+        <span class="etag gain" data-zh="行李顺畅处理" data-en="Bag drop handled smoothly">Bag drop handled smoothly</span>
+        <span class="etag gain" data-zh="无需重新排队即可恢复" data-en="Quick recovery without re-queuing">Quick recovery without re-queuing</span>
+      </div>
+    </div>
+
+    <!-- Operator -->
+    <div class="empathy-card reveal">
+      <div class="empathy-who" data-zh="操作员（机场工作人员）" data-en="Operator (Airport Staff)">Operator (Airport Staff)</div>
+
+      <div class="empathy-section-label" data-zh="内心想法" data-en="Thinks">Thinks</div>
+      <div class="empathy-tags">
+        <span class="etag" data-zh="系统怎么了？" data-en="What happened to the system?">What happened to the system?</span>
+        <span class="etag" data-zh="为什么不工作？" data-en="Why isn't this working?">Why isn't this working?</span>
+        <span class="etag" data-zh="那位旅客看起来很困惑" data-en="That traveler looks confused">That traveler looks confused</span>
+      </div>
+
+      <div class="empathy-section-label" data-zh="情绪感受" data-en="Feels">Feels</div>
+      <div class="empathy-tags">
+        <span class="etag feel" data-zh="疲惫" data-en="Tired">Tired</span>
+        <span class="etag feel" data-zh="受限" data-en="Restricted">Restricted</span>
+        <span class="etag feel" data-zh="压力大" data-en="Under pressure">Under pressure</span>
+      </div>
+
+      <div class="empathy-section-label" data-zh="痛点" data-en="Pains">Pains</div>
+      <div class="empathy-tags">
+        <span class="etag pain" data-zh="设备故障感知滞后" data-en="Delayed awareness of kiosk failures">Delayed awareness of kiosk failures</span>
+        <span class="etag pain" data-zh="行李工作流程分散" data-en="Fragmented baggage workflow">Fragmented baggage workflow</span>
+        <span class="etag pain" data-zh="设备故障时人群拥堵" data-en="Crowding around broken kiosks">Crowding around broken kiosks</span>
+        <span class="etag pain" data-zh="高峰期支持压力巨大" data-en="High support pressure during peak hours">High support pressure during peak hours</span>
+      </div>
+
+      <div class="empathy-section-label" data-zh="期望收益" data-en="Gains">Gains</div>
+      <div class="empathy-tags">
+        <span class="etag gain" data-zh="实时设备状态可见" data-en="Real-time kiosk status visibility">Real-time kiosk status visibility</span>
+        <span class="etag gain" data-zh="减少柜台重排队" data-en="Fewer counter re-queues">Fewer counter re-queues</span>
+        <span class="etag gain" data-zh="远程问题处理" data-en="Remote issue resolution">Remote issue resolution</span>
+        <span class="etag gain" data-zh="降低前台工作量" data-en="Lower frontline workload">Lower frontline workload</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- ======================== JOURNEY MAP ======================== -->
+<section id="journey">
+  <div style="max-width: 600px;">
+    <p class="section-label reveal" data-zh="02 — 定义（续）" data-en="02 — Define (cont.)">02 — Define (cont.)</p>
+    <h2 class="section-title reveal">
+      <span data-zh="旅客<br><em>旅程地图</em>" data-en="Passenger<br><em>Journey Map</em>">
+        Passenger<br><em>Journey Map</em>
+      </span>
+    </h2>
+    <p class="overview-body reveal" style="margin-top:1.5rem;"
+      data-zh="旅程地图追踪了旅客从抵达机场到登机全过程的思维、情绪与触点变化，识别了情绪波谷与设计机遇。"
+      data-en="The journey map traces passenger thoughts, emotions, and touchpoints from arrival through boarding — identifying the emotional low points and the design opportunities hidden within them.">
+      The journey map traces passenger thoughts, emotions, and touchpoints from arrival through boarding — identifying the emotional low points and the design opportunities hidden within them.
+    </p>
+  </div>
+
+  <div class="journey-stages reveal" style="margin-top: 3rem;">
+    <!-- Stage 1: Arrival -->
+    <div class="stage-col">
+      <div class="stage-head">
+        <div class="stage-head-name" data-zh="抵达" data-en="Arrival">Arrival</div>
+      </div>
+      <div class="stage-body">
+        <div>
+          <div class="stage-row-label" data-zh="想法" data-en="Thoughts">Thoughts</div>
+          <div class="stage-row-val" data-zh="值机在哪里？我得找到设备。" data-en='"Where is check-in? I need to find the kiosk."'>"Where is check-in? I need to find the kiosk."</div>
+        </div>
+        <div>
+          <div class="stage-row-label" data-zh="情绪" data-en="Emotion">Emotion</div>
+          <div class="stage-row-val"><span class="emotion-dot emotion-neutral"></span><span data-zh="中性 · 轻微紧迫" data-en="Neutral · Slightly rushed">Neutral · Slightly rushed</span></div>
+        </div>
+        <div>
+          <div class="stage-row-label" data-zh="机会" data-en="Opportunity">Opportunity</div>
+          <div class="stage-row-val" data-zh="改善导航与标识清晰度" data-en="Improve navigation & signage clarity">Improve navigation & signage clarity</div>
+        </div>
+      </div>
+    </div>
+    <!-- Stage 2: Self Check-in -->
+    <div class="stage-col">
+      <div class="stage-head">
+        <div class="stage-head-name" data-zh="自助值机" data-en="Self Check-in">Self Check-in</div>
+      </div>
+      <div class="stage-body">
+        <div>
+          <div class="stage-row-label" data-zh="想法" data-en="Thoughts">Thoughts</div>
+          <div class="stage-row-val" data-zh="应该很快。扫描护照就好。" data-en='"This should be quick. Just scan my passport."'>"This should be quick. Just scan my passport."</div>
+        </div>
+        <div>
+          <div class="stage-row-label" data-zh="情绪" data-en="Emotion">Emotion</div>
+          <div class="stage-row-val"><span class="emotion-dot emotion-positive"></span><span data-zh="自信 · 期待" data-en="Confident · Expectant">Confident · Expectant</span></div>
+        </div>
+        <div>
+          <div class="stage-row-label" data-zh="机会" data-en="Opportunity">Opportunity</div>
+          <div class="stage-row-val" data-zh="将行李托运整合进设备" data-en="Integrate bag drop with kiosk">Integrate bag drop with kiosk</div>
+        </div>
+      </div>
+    </div>
+    <!-- Stage 3: System Error -->
+    <div class="stage-col">
+      <div class="stage-head stage-error">
+        <div class="stage-head-name" data-zh="系统错误" data-en="System Error">System Error</div>
+      </div>
+      <div class="stage-body">
+        <div>
+          <div class="stage-row-label" data-zh="想法" data-en="Thoughts">Thoughts</div>
+          <div class="stage-row-val" data-zh="屏幕为什么卡了？是我的问题吗？" data-en='"Why is the screen frozen? Did I do something wrong?"'>"Why is the screen frozen? Did I do something wrong?"</div>
+        </div>
+        <div>
+          <div class="stage-row-label" data-zh="情绪" data-en="Emotion">Emotion</div>
+          <div class="stage-row-val"><span class="emotion-dot emotion-negative"></span><span data-zh="困惑 · 恼怒" data-en="Confused · Annoyed">Confused · Annoyed</span></div>
+        </div>
+        <div>
+          <div class="stage-row-label" data-zh="机会" data-en="Opportunity">Opportunity</div>
+          <div class="stage-row-val" data-zh="提供实时错误提示 · 自动重启" data-en="Real-time error alerts · Auto-restart">Real-time error alerts · Auto-restart</div>
+        </div>
+      </div>
+    </div>
+    <!-- Stage 4: Seeking Help -->
+    <div class="stage-col">
+      <div class="stage-head">
+        <div class="stage-head-name" data-zh="寻求帮助" data-en="Seeking Help">Seeking Help</div>
+      </div>
+      <div class="stage-body">
+        <div>
+          <div class="stage-row-label" data-zh="想法" data-en="Thoughts">Thoughts</div>
+          <div class="stage-row-val" data-zh="有人能帮我吗？我需要帮助。" data-en='"Is there anyone who can help? I need assistance."'>"Is there anyone who can help? I need assistance."</div>
+        </div>
+        <div>
+          <div class="stage-row-label" data-zh="情绪" data-en="Emotion">Emotion</div>
+          <div class="stage-row-val"><span class="emotion-dot emotion-negative"></span><span data-zh="沮丧 · 焦虑" data-en="Frustrated · Anxious">Frustrated · Anxious</span></div>
+        </div>
+        <div>
+          <div class="stage-row-label" data-zh="机会" data-en="Opportunity">Opportunity</div>
+          <div class="stage-row-val" data-zh="设备上增加求助按钮 · 主动推送通知" data-en="Add help button · Enable staff alerts">Add help button · Enable staff alerts</div>
+        </div>
+      </div>
+    </div>
+    <!-- Stage 5: Manual Check-in -->
+    <div class="stage-col">
+      <div class="stage-head">
+        <div class="stage-head-name" data-zh="人工柜台" data-en="Manual Check-in">Manual Check-in</div>
+      </div>
+      <div class="stage-body">
+        <div>
+          <div class="stage-row-label" data-zh="想法" data-en="Thoughts">Thoughts</div>
+          <div class="stage-row-val" data-zh="希望不会误机。这队好长。" data-en='"I hope I don&#39;t miss my flight. This line is long."'>"I hope I don't miss my flight. This line is long."</div>
+        </div>
+        <div>
+          <div class="stage-row-label" data-zh="情绪" data-en="Emotion">Emotion</div>
+          <div class="stage-row-val"><span class="emotion-dot emotion-negative"></span><span data-zh="紧张 · 不耐烦" data-en="Stressed · Impatient">Stressed · Impatient</span></div>
+        </div>
+        <div>
+          <div class="stage-row-label" data-zh="机会" data-en="Opportunity">Opportunity</div>
+          <div class="stage-row-val" data-zh="自动转移数据 · 快速通道服务" data-en="Auto-transfer data · Fast-track line">Auto-transfer data · Fast-track line</div>
+        </div>
+      </div>
+    </div>
+    <!-- Stage 6: Boarding -->
+    <div class="stage-col">
+      <div class="stage-head">
+        <div class="stage-head-name" data-zh="登机" data-en="Boarding">Boarding</div>
+      </div>
+      <div class="stage-body">
+        <div>
+          <div class="stage-row-label" data-zh="想法" data-en="Thoughts">Thoughts</div>
+          <div class="stage-row-val" data-zh="终于完成了。现在可以放松了。" data-en='"Finally it&#39;s done. Now I can relax."'>"Finally it's done. Now I can relax."</div>
+        </div>
+        <div>
+          <div class="stage-row-label" data-zh="情绪" data-en="Emotion">Emotion</div>
+          <div class="stage-row-val"><span class="emotion-dot emotion-positive"></span><span data-zh="如释重负 · 放松" data-en="Relieved · Relaxed">Relieved · Relaxed</span></div>
+        </div>
+        <div>
+          <div class="stage-row-label" data-zh="机会" data-en="Opportunity">Opportunity</div>
+          <div class="stage-row-val" data-zh="减少等待时间 · 改善旅客流程" data-en="Reduce waiting · Improve passenger flow">Reduce waiting · Improve passenger flow</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- ======================== SMART ENVIRONMENT ======================== -->
+<section id="environment">
+  <div class="env-grid" style="margin-top: 0;">
+    <!-- Left: label + title + body text -->
+    <div class="env-text reveal">
+      <p class="section-label" data-zh="03 — 开发" data-en="03 — Develop">03 — Develop</p>
+      <h2 class="section-title" style="margin-bottom:2rem;">
+        <span data-zh="智能<br>环境<br><em>可视化</em>" data-en="Smart<br>Environment<br><em>Design</em>">
+          Smart<br>Environment<br><em>Design</em>
+        </span>
+      </h2>
+      <p class="env-body"
+        data-zh="智能值机系统在物理空间与数字界面之间建立无缝连接。旅客与操作员的数据实时共享，设备故障自动检测并上报，行李由 AGV 智能小车自动转运至托运区，实现全流程的闭环智能化。"
+        data-en="The smart check-in system creates a seamless link between physical space and digital interface. Passenger and operator data flows in real time, kiosk failures are automatically detected and reported, and baggage is transported by AGV cart to the drop zone — closing the loop on the entire check-in process.">
+        The smart check-in system creates a seamless link between physical space and digital interface. Passenger and operator data flows in real time, kiosk failures are automatically detected and reported, and baggage is transported by AGV cart to the drop zone — closing the loop on the entire check-in process.
+      </p>
+      <p class="env-body" style="margin-top:1rem;"
+        data-zh="当值机设备发生故障时，系统会自动检测问题并立即通知工作人员，同时将旅客的值机信息上传至快速服务通道，无需旅客重新排队等待。"
+        data-en="When a kiosk error occurs, the system automatically detects the issue and alerts staff — simultaneously uploading the passenger's check-in data to the fast-track counter, so no re-queuing is needed.">
+        When a kiosk error occurs, the system automatically detects the issue and alerts staff — simultaneously uploading the passenger's check-in data to the fast-track counter, so no re-queuing is needed.
+      </p>
+    </div>
+
+    <!-- Embedded AGV diagram mockup -->
+    <div class="reveal">
+      <div class="env-mockup-wrap">
+        <div class="env-mockup-inner">
+          <div class="env-mock-title" data-zh="行李自动转运流程" data-en="Baggage Automated Transport">Baggage Automated Transport</div>
+          <svg width="100%" viewBox="0 58 290 100" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="bag-route-title">
+            <title id="bag-route-title" data-en="Bags move from kiosk to scale, then by automated cart to the drop zone" data-zh="行李从值机柜台送至称重台，再由自动小车转运到托运区">Bags move from kiosk to scale, then by automated cart to the drop zone</title>
+            <path d="M 60 112 H 85 M 136 112 H 154 M 205 112 H 229" stroke="#78a6a1" stroke-width="1.5" stroke-dasharray="2.5 2.5"/>
+            <rect x="14" y="75" width="44" height="62" rx="4" fill="#2a2f3e" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+            <rect x="18" y="80" width="36" height="28" rx="3" fill="#1a7abf" opacity="0.9"/>
+            <line x1="24" y1="87" x2="48" y2="87" stroke="rgba(255,255,255,0.5)" stroke-width="1.5"/>
+            <line x1="24" y1="92" x2="44" y2="92" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
+            <line x1="24" y1="97" x2="48" y2="97" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
+            <text x="36" y="152" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" fill="#34515a">Kiosk</text>
+            <rect x="87" y="118" width="44" height="9" rx="3" fill="#29b8a0" opacity="0.7"/>
+            <rect x="93" y="127" width="3.5" height="12" rx="1" fill="rgba(41,184,160,0.4)"/>
+            <rect x="124" y="127" width="3.5" height="12" rx="1" fill="rgba(41,184,160,0.4)"/>
+            <rect x="93" y="100" width="30" height="19" rx="4" fill="#c9a96e" opacity="0.85"/>
+            <rect x="97" y="96" width="22" height="5" rx="2.5" fill="#a88050" opacity="0.7"/>
+            <path d="M102 96 Q109 91 114 96" stroke="#a88050" stroke-width="1.8" fill="none"/>
+            <text x="109" y="152" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" fill="#34515a">Weight</text>
+            <rect x="161" y="122" width="40" height="15" rx="4" fill="#1e2a3a" stroke="rgba(41,184,160,0.6)" stroke-width="1.5"/>
+            <rect x="159" y="118" width="44" height="6" rx="2" fill="#253040" stroke="rgba(41,184,160,0.35)" stroke-width="1"/>
+            <circle cx="169" cy="139" r="4" fill="#141c28" stroke="rgba(255,255,255,0.2)" stroke-width="1.2"/>
+            <circle cx="169" cy="139" r="1.5" fill="rgba(41,184,160,0.6)"/>
+            <circle cx="193" cy="139" r="4" fill="#141c28" stroke="rgba(255,255,255,0.2)" stroke-width="1.2"/>
+            <circle cx="193" cy="139" r="1.5" fill="rgba(41,184,160,0.6)"/>
+            <circle cx="199" cy="127" r="2.5" fill="rgba(41,184,160,0.9)"/>
+            <rect x="164" y="100" width="28" height="19" rx="3" fill="#c9a96e" opacity="0.8"/>
+            <text x="181" y="152" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" fill="#34515a">AGV Cart</text>
+            <rect x="232" y="100" width="44" height="42" rx="5" fill="#1a2235" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>
+            <line x1="254" y1="109" x2="254" y2="124" stroke="rgba(41,184,160,0.7)" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M246 118 L254 128 L262 118" stroke="rgba(41,184,160,0.7)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            <text x="254" y="136" text-anchor="middle" font-family="Inter,sans-serif" font-size="7.5" fill="#e7f4f2">Drop</text>
+            <text x="254" y="152" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" fill="#34515a">Drop Zone</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-width environment visualization -->
+  <div class="system-map reveal" id="system-map">
+    <div class="system-map-bar">
+      <h3 class="section-label" id="system-map-title" data-zh="完整系统可视化" data-en="Full System Visualization">Full System Visualization</h3>
+      <a class="map-action" id="open-system-map" href="env-viz.png">
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 3.5h5v5m0-5-5.5 5.5m-2.5 7.5h-5v-5m0 5L9 11"/></svg>
+        <span data-zh="放大查看" data-en="Enlarge diagram">Enlarge diagram</span>
+      </a>
+    </div>
+    <div class="system-visual">
+      <div class="system-sheet">
+        <img src="env-viz.png" width="1536" height="1024" alt="SNA airport system diagram" aria-labelledby="system-map-title" aria-describedby="system-map-summary">
+      </div>
+    </div>
+    <p id="system-map-summary" hidden data-zh="青绿色箭头表示从值机、行李称重和自动转运到安检的正常流程。红色虚线表示故障转人工的路径，金色点线表示设备和工作人员之间的信息传递。" data-en="Teal arrows trace check-in, baggage weighing and transfer, and the route to security. Red dashes show fault recovery and fast-track assistance. Gold dots show information shared with staff.">Teal arrows trace check-in, baggage weighing and transfer, and the route to security. Red dashes show fault recovery and fast-track assistance. Gold dots show information shared with staff.</p>
+  </div>
+
+</section>
+
+<hr class="divider">
+
+<!-- ======================== UI SCREENS ======================== -->
+<section id="ui-screens">
+  <div class="screens-header">
+    <p class="section-label" data-zh="03 — 开发（续）" data-en="03 — Develop (cont.)">03 — Develop (cont.)</p>
+    <h2 class="section-title" id="kiosk-heading">
+      <span data-zh="高保真<br><em>界面设计</em>" data-en="High-Fidelity<br><em>UI Screens</em>">
+        High-Fidelity<br><em>UI Screens</em>
+      </span>
+    </h2>
+    <p class="overview-body" data-en="The journey map revealed two moments of uncertainty: waiting for documents and deciding what to do when the kiosk stops. These six screens show the check-in flow and the handoff to staff when recovery fails." data-zh="旅程图里有两个容易让人犹豫的时刻：凭证还在打印，要不要继续等？设备突然停了，要不要重新排队？这六个界面分别呈现正常值机流程，以及设备出错后怎样转交人工。">The journey map revealed two moments of uncertainty: waiting for documents and deciding what to do when the kiosk stops. These six screens show the check-in flow and the handoff to staff when recovery fails.</p>
+  </div>
+
+  <div class="kiosk-gallery">
+    <div class="kiosk-options" role="tablist" aria-labelledby="kiosk-heading" hidden>
+      <div class="kiosk-group" role="presentation">
+        <p class="kiosk-group-title" id="kiosk-steps" data-en="Self check-in" data-zh="自助值机">Self check-in</p>
+        <button type="button" class="kiosk-tab" id="kiosk-tab-identify" role="tab" aria-controls="kiosk-panel-identify" aria-labelledby="kiosk-steps kiosk-name-identify"><span class="kiosk-marker" aria-hidden="true">01</span><span id="kiosk-name-identify" data-en="Identify" data-zh="身份识别">Identify</span></button>
+        <button type="button" class="kiosk-tab" id="kiosk-tab-services" role="tab" aria-controls="kiosk-panel-services" aria-labelledby="kiosk-steps kiosk-name-services"><span class="kiosk-marker" aria-hidden="true">02</span><span id="kiosk-name-services" data-en="Services" data-zh="选择服务">Services</span></button>
+        <button type="button" class="kiosk-tab" id="kiosk-tab-printing" role="tab" aria-controls="kiosk-panel-printing" aria-labelledby="kiosk-steps kiosk-name-printing"><span class="kiosk-marker" aria-hidden="true">03</span><span id="kiosk-name-printing" data-en="Printing" data-zh="打印进度">Printing</span></button>
+        <button type="button" class="kiosk-tab" id="kiosk-tab-collect" role="tab" aria-controls="kiosk-panel-collect" aria-labelledby="kiosk-steps kiosk-name-collect"><span class="kiosk-marker" aria-hidden="true">04</span><span id="kiosk-name-collect" data-en="Collect" data-zh="领取凭证">Collect</span></button>
+      </div>
+      <div class="kiosk-group" role="presentation">
+        <p class="kiosk-group-title" id="kiosk-recovery" data-en="Fault recovery" data-zh="故障恢复">Fault recovery</p>
+        <button type="button" class="kiosk-tab" id="kiosk-tab-restart" role="tab" aria-controls="kiosk-panel-restart" aria-labelledby="kiosk-recovery kiosk-name-restart"><span class="kiosk-marker" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7a5 5 0 1 1-.1 4M3.5 3.5V7H7"/></svg></span><span id="kiosk-name-restart" data-en="Auto-recovery" data-zh="自动恢复">Auto-recovery</span></button>
+        <button type="button" class="kiosk-tab" id="kiosk-tab-handoff" role="tab" aria-controls="kiosk-panel-handoff" aria-labelledby="kiosk-recovery kiosk-name-handoff"><span class="kiosk-marker" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h10m-4-4 4 4-4 4"/></svg></span><span id="kiosk-name-handoff" data-en="Staff handoff" data-zh="转人工">Staff handoff</span></button>
+      </div>
+    </div>
+    <div class="sc-grid">
+      <article class="sc" id="kiosk-panel-identify">
+        <div class="kiosk-stage"><div class="kiosk-frame" lang="en" translate="no">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 326" role="img" aria-label="Identify yourself" lang="en" font-family="Inter, Arial, sans-serif">
+          <rect x="0" y="0" width="520" height="326" rx="0" fill="#fafbf6"/>
+          <rect x="0" y="0" width="520" height="44" rx="0" fill="#083b3e"/>
+          <text x="22" y="29" font-size="23" font-weight="750" fill="#ffffff" letter-spacing="-1">SNA</text>
+          <path d="M82 12v20" fill="none" stroke="#6b948a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="94" y="27" font-size="15" font-weight="520" fill="#e5efe7" >Self check-in</text>
+          <text x="423" y="26" font-size="11" font-weight="550" fill="#e1ede6" text-anchor="end" letter-spacing=".35">22 FEB   ·   11:26 AM</text>
+          <path d="M436 13v18" fill="none" stroke="#6b948a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="459" cy="22" r="7" fill="none" stroke="#e3f1e9" stroke-width="1.1"/>
+          <path d="M452 22h14m-7-7q-6 7 0 14 6-7 0-14" fill="none" stroke="#e3f1e9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="473" y="27" font-size="13" font-weight="650" fill="#ffffff" >EN</text>
+          <text x="22" y="96" font-size="32" font-weight="700" fill="#103e3c" letter-spacing="-1.25">Welcome to SNA</text>
+          <text x="22" y="129" font-size="16" font-weight="500" fill="#103e3c" >Scan your ID or boarding pass</text>
+          <text x="22" y="151" font-size="16" font-weight="500" fill="#103e3c" >to find your booking.</text>
+          <rect x="22" y="183" width="180" height="34" rx="7" fill="#083b3e"/>
+          <text x="35" y="205" font-size="14" font-weight="650" fill="#ffffff" >Scan document</text>
+          <g transform="translate(174 200)">
+          <path d="M0 0h12m-5-5 5 5-5 5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="22" y="245" font-size="14" font-weight="650" fill="#126c64" >Enter ticket number</text>
+          <path d="m167 236 5 5-5 5" fill="none" stroke="#126c64" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          <g transform="translate(305 64)">
+          <defs>
+          <clipPath id="sna-kiosk-art-1">
+          <rect width="193" height="194" rx="13"/>
+          </clipPath>
+          </defs>
+          <g clip-path="url(#sna-kiosk-art-1)">
+          <rect x="0" y="0" width="193" height="194" rx="0" fill="#d5eadb"/>
+          <g transform="translate(40 53) rotate(8 56 36)">
+          <rect x="0" y="0" width="112" height="72" rx="6" fill="#88b9a3" stroke="#103e3c"/>
+          <path d="M10 11h87" fill="none" stroke="#467e6b" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <g transform="translate(37 64) rotate(-8 58 37)">
+          <rect x="0" y="0" width="117" height="75" rx="7" fill="#fdfef8" stroke="#103e3c"/>
+          <rect x="9" y="11" width="29" height="34" rx="4" fill="#d8e9dd"/>
+          <circle cx="23.5" cy="23" r="4.6" fill="#52796d"/>
+          <path d="M16 38q1-10 7.5-10t8 10" fill="#52796d" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M48 18h46m-46 9h34m-34 9h42" fill="none" stroke="#6c8b7d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <g transform="translate(11 54) scale(0.96)">
+          <rect x="0" y="0" width="2" height="10" rx="0" fill="#103e3c"/>
+          <rect x="3.4" y="0" width="1" height="10" rx="0" fill="#103e3c"/>
+          <rect x="5.8" y="0" width="3" height="10" rx="0" fill="#103e3c"/>
+          <rect x="10.2" y="0" width="1" height="10" rx="0" fill="#103e3c"/>
+          <rect x="12.6" y="0" width="2" height="10" rx="0" fill="#103e3c"/>
+          <rect x="16.0" y="0" width="1" height="10" rx="0" fill="#103e3c"/>
+          <rect x="18.4" y="0" width="3" height="10" rx="0" fill="#103e3c"/>
+          <rect x="22.799999999999997" y="0" width="2" height="10" rx="0" fill="#103e3c"/>
+          <rect x="26.199999999999996" y="0" width="2" height="10" rx="0" fill="#103e3c"/>
+          <rect x="29.599999999999994" y="0" width="1" height="10" rx="0" fill="#103e3c"/>
+          <rect x="31.999999999999993" y="0" width="2" height="10" rx="0" fill="#103e3c"/>
+          <rect x="35.39999999999999" y="0" width="3" height="10" rx="0" fill="#103e3c"/>
+          <rect x="39.79999999999999" y="0" width="1" height="10" rx="0" fill="#103e3c"/>
+          <rect x="42.19999999999999" y="0" width="2" height="10" rx="0" fill="#103e3c"/>
+          <rect x="45.59999999999999" y="0" width="1" height="10" rx="0" fill="#103e3c"/>
+          <rect x="47.999999999999986" y="0" width="2" height="10" rx="0" fill="#103e3c"/>
+          <rect x="51.399999999999984" y="0" width="3" height="10" rx="0" fill="#103e3c"/>
+          <rect x="55.79999999999998" y="0" width="1" height="10" rx="0" fill="#103e3c"/>
+          </g>
+          </g>
+          <path d="M26 58V46h13m113 0h14v13m0 73v13h-13m-114 0H26v-13" fill="none" stroke="#126c64" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M31 104h129" fill="none" stroke="#328e77" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/>
+          </g>
+          </g>
+          <path d="M0 278h520" fill="none" stroke="#d6dfd7" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="30" cy="302" r="7.3" fill="none" stroke="#126c64" stroke-width="1.7"/>
+          <circle cx="30" cy="302" r="3.4" fill="#126c64"/>
+          <text x="45" y="306.5" font-size="13" font-weight="650" fill="#126c64" >Identify</text>
+          <path d="M109 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="154" cy="302" r="7.1" fill="none" stroke="#91a49b" stroke-width="1.2"/>
+          <text x="169" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Select</text>
+          <path d="M233 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="277" cy="302" r="7.1" fill="none" stroke="#91a49b" stroke-width="1.2"/>
+          <text x="292" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Print</text>
+          <path d="M356 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="401" cy="302" r="7.1" fill="none" stroke="#91a49b" stroke-width="1.2"/>
+          <text x="416" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Collect</text>
+          </svg>
+        </div></div>
+        <div class="sc-info">
+          <h3 class="sc-name" data-en="Scan an ID or enter a ticket number" data-zh="扫描证件或输入票号">Scan an ID or enter a ticket number</h3>
+          <p class="sc-desc" data-en="Both entry methods are on the welcome screen, so passengers can type their ticket number if scanning fails." data-zh="欢迎页同时提供扫描和手动输入。证件扫不出来时，旅客可以直接输入票号。">Both entry methods are on the welcome screen, so passengers can type their ticket number if scanning fails.</p>
+        </div>
+      </article>
+      <article class="sc" id="kiosk-panel-services">
+        <div class="kiosk-stage"><div class="kiosk-frame" lang="en" translate="no">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 326" role="img" aria-label="Select documents" lang="en" font-family="Inter, Arial, sans-serif">
+          <rect x="0" y="0" width="520" height="326" rx="0" fill="#fafbf6"/>
+          <rect x="0" y="0" width="520" height="44" rx="0" fill="#083b3e"/>
+          <text x="22" y="29" font-size="23" font-weight="750" fill="#ffffff" letter-spacing="-1">SNA</text>
+          <path d="M82 12v20" fill="none" stroke="#6b948a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="94" y="27" font-size="15" font-weight="520" fill="#e5efe7" >Self check-in</text>
+          <text x="423" y="26" font-size="11" font-weight="550" fill="#e1ede6" text-anchor="end" letter-spacing=".35">22 FEB   ·   11:26 AM</text>
+          <path d="M436 13v18" fill="none" stroke="#6b948a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="459" cy="22" r="7" fill="none" stroke="#e3f1e9" stroke-width="1.1"/>
+          <path d="M452 22h14m-7-7q-6 7 0 14 6-7 0-14" fill="none" stroke="#e3f1e9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="473" y="27" font-size="13" font-weight="650" fill="#ffffff" >EN</text>
+          <text x="22" y="91" font-size="32" font-weight="700" fill="#103e3c" letter-spacing="-1.25">Hi, Carson</text>
+          <text x="22" y="118" font-size="15" font-weight="500" fill="#103e3c" >Choose the documents you want to print.</text>
+          <rect x="22" y="138" width="232" height="62" rx="9" fill="#e9f2e9" stroke="#83aa94"/>
+          <g transform="translate(34 158)">
+          <path d="M0 3h25v5a3 3 0 0 0 0 6v5H0v-5a3 3 0 0 0 0-6z" fill="none" stroke="#126c64" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M18 5v3m0 3v2m0 3v2" fill="none" stroke="#126c64" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="70" y="175" font-size="17" font-weight="620" fill="#103e3c" >Boarding pass</text>
+          <circle cx="233" cy="169" r="7.8" fill="#126c64"/>
+          <g transform="translate(233 169)">
+          <path d="m-3.6 0 2.5 2.6 4.6-5.1" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <rect x="266" y="138" width="232" height="62" rx="9" fill="#e9f2e9" stroke="#83aa94"/>
+          <g transform="translate(278 158)">
+          <path d="m1 11 11-10h11v11L12 23z" fill="none" stroke="#126c64" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="18" cy="6" r="1.5" fill="#126c64"/>
+          </g>
+          <text x="314" y="175" font-size="17" font-weight="620" fill="#103e3c" >Bag tag</text>
+          <circle cx="477" cy="169" r="7.8" fill="#126c64"/>
+          <g transform="translate(477 169)">
+          <path d="m-3.6 0 2.5 2.6 4.6-5.1" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="22" y="244" font-size="14" font-weight="600" fill="#405f5b" >Cancel</text>
+          <rect x="331" y="219" width="167" height="34" rx="7" fill="#083b3e"/>
+          <text x="344" y="241" font-size="14" font-weight="650" fill="#ffffff" >Print documents</text>
+          <g transform="translate(470 236)">
+          <path d="M0 0h12m-5-5 5 5-5 5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <path d="M0 278h520" fill="none" stroke="#d6dfd7" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="30" cy="302" r="7.8" fill="#126c64"/>
+          <g transform="translate(30 302)">
+          <path d="m-3.6 0 2.5 2.6 4.6-5.1" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="45" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Identify</text>
+          <path d="M109 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="154" cy="302" r="7.3" fill="none" stroke="#126c64" stroke-width="1.7"/>
+          <circle cx="154" cy="302" r="3.4" fill="#126c64"/>
+          <text x="169" y="306.5" font-size="13" font-weight="650" fill="#126c64" >Select</text>
+          <path d="M233 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="277" cy="302" r="7.1" fill="none" stroke="#91a49b" stroke-width="1.2"/>
+          <text x="292" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Print</text>
+          <path d="M356 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="401" cy="302" r="7.1" fill="none" stroke="#91a49b" stroke-width="1.2"/>
+          <text x="416" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Collect</text>
+          </svg>
+        </div></div>
+        <div class="sc-info">
+          <h3 class="sc-name" data-en="Choose what to print" data-zh="选择需要打印的凭证">Choose what to print</h3>
+          <p class="sc-desc" data-en="Once the passenger is identified, the kiosk reuses their details. A boarding pass and a bag tag can be selected together." data-zh="系统沿用已核验的旅客信息。登机牌和行李标签可以一次选好、一起打印。">Once the passenger is identified, the kiosk reuses their details. A boarding pass and a bag tag can be selected together.</p>
+        </div>
+      </article>
+      <article class="sc" id="kiosk-panel-printing">
+        <div class="kiosk-stage"><div class="kiosk-frame" lang="en" translate="no">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 326" role="img" aria-label="Printing in progress" lang="en" font-family="Inter, Arial, sans-serif">
+          <rect x="0" y="0" width="520" height="326" rx="0" fill="#fafbf6"/>
+          <rect x="0" y="0" width="520" height="44" rx="0" fill="#083b3e"/>
+          <text x="22" y="29" font-size="23" font-weight="750" fill="#ffffff" letter-spacing="-1">SNA</text>
+          <path d="M82 12v20" fill="none" stroke="#6b948a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="94" y="27" font-size="15" font-weight="520" fill="#e5efe7" >Self check-in</text>
+          <text x="423" y="26" font-size="11" font-weight="550" fill="#e1ede6" text-anchor="end" letter-spacing=".35">22 FEB   ·   11:26 AM</text>
+          <path d="M436 13v18" fill="none" stroke="#6b948a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="459" cy="22" r="7" fill="none" stroke="#e3f1e9" stroke-width="1.1"/>
+          <path d="M452 22h14m-7-7q-6 7 0 14 6-7 0-14" fill="none" stroke="#e3f1e9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="473" y="27" font-size="13" font-weight="650" fill="#ffffff" >EN</text>
+          <text x="22" y="96" font-size="32" font-weight="700" fill="#103e3c" letter-spacing="-1.25">Printing</text>
+          <text x="22" y="127" font-size="16" font-weight="500" fill="#103e3c" >Please stay at the kiosk.</text>
+          <circle cx="30" cy="158" r="7.8" fill="#126c64"/>
+          <g transform="translate(30 158)">
+          <path d="m-3.6 0 2.5 2.6 4.6-5.1" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="46" y="163" font-size="14" font-weight="540" fill="#103e3c" >Passenger details verified</text>
+          <circle cx="30" cy="184" r="7.8" fill="#126c64"/>
+          <g transform="translate(30 184)">
+          <path d="m-3.6 0 2.5 2.6 4.6-5.1" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="46" y="189" font-size="14" font-weight="540" fill="#103e3c" >Baggage checked</text>
+          <rect x="22" y="219" width="246" height="7" rx="3.5" fill="#d2e1d6"/>
+          <rect x="22" y="219" width="161" height="7" rx="3.5" fill="#126c64"/>
+          <text x="22" y="247" font-size="13" font-weight="550" fill="#405f5b" >Printing your documents…</text>
+          <g transform="translate(305 64)">
+          <defs>
+          <clipPath id="sna-kiosk-art-3">
+          <rect width="193" height="194" rx="13"/>
+          </clipPath>
+          </defs>
+          <g clip-path="url(#sna-kiosk-art-3)">
+          <rect x="0" y="0" width="193" height="194" rx="0" fill="#d5eadb"/>
+          <g aria-label="Front view of a boarding pass printer">
+            <ellipse cx="96.5" cy="154" rx="65" ry="4" fill="#244b3e" opacity=".08"/>
+            <rect x="58.5" y="37" width="76" height="46" rx="4" fill="#fdfef7" stroke="#3f6b60" stroke-width="1.5"/>
+            <path d="M69 48h38m-38 6h53" fill="none" stroke="#a1b8a9" stroke-width="2" stroke-linecap="round"/>
+            <rect x="38.5" y="119" width="116" height="18" rx="6" fill="#4e7668"/>
+            <rect x="31.5" y="65" width="130" height="63" rx="11" fill="#9cbdab" stroke="#2c564b" stroke-width="2"/>
+            <path d="M43 65.5h107a11 11 0 0 1 11 11V86H32V76.5a11 11 0 0 1 11-11Z" fill="#b9d2bf"/>
+            <path d="M33 86h127" stroke="#7d9f8e" stroke-width="1.4"/>
+            <rect x="45" y="73" width="20" height="5" rx="2.5" fill="#719486"/>
+            <circle cx="147" cy="75.5" r="3" fill="#146858"/>
+            <rect x="48.5" y="103" width="96" height="9" rx="4.5" fill="#254c42"/>
+            <path d="M60.5 108h72v26a2.5 2.5 0 0 0 0 5v12a3 3 0 0 1-3 3h-66a3 3 0 0 1-3-3v-12a2.5 2.5 0 0 0 0-5z" fill="#fffef7" stroke="#305a4d" stroke-width="1.4"/>
+            <path d="M61 109h71v4H61z" fill="#e2ebde"/>
+            <text x="67" y="126" fill="#214e44" font-size="9.5" font-weight="750">SNA</text>
+            <path d="M95 121h28m-28 4h20" fill="none" stroke="#8ea99a" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M66 136.5h61" stroke="#9bb4a2" stroke-width="1" stroke-dasharray="3 2"/>
+            <path d="M68 142v6m3-6v6m2-6v6m4-6v6m5-6v6m2-6v6m4-6v6m3-6v6m5-6v6m4-6v6m2-6v6m4-6v6m5-6v6m2-6v6m4-6v6m3-6v6" stroke="#2c5144" stroke-width="1.7"/>
+          </g>
+          </g>
+          </g>
+          <path d="M0 278h520" fill="none" stroke="#d6dfd7" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="30" cy="302" r="7.8" fill="#126c64"/>
+          <g transform="translate(30 302)">
+          <path d="m-3.6 0 2.5 2.6 4.6-5.1" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="45" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Identify</text>
+          <path d="M109 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="154" cy="302" r="7.8" fill="#126c64"/>
+          <g transform="translate(154 302)">
+          <path d="m-3.6 0 2.5 2.6 4.6-5.1" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="169" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Select</text>
+          <path d="M233 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="277" cy="302" r="7.3" fill="none" stroke="#126c64" stroke-width="1.7"/>
+          <circle cx="277" cy="302" r="3.4" fill="#126c64"/>
+          <text x="292" y="306.5" font-size="13" font-weight="650" fill="#126c64" >Print</text>
+          <path d="M356 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="401" cy="302" r="7.1" fill="none" stroke="#91a49b" stroke-width="1.2"/>
+          <text x="416" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Collect</text>
+          </svg>
+        </div></div>
+        <div class="sc-info">
+          <h3 class="sc-name" data-en="Know when to wait at the kiosk" data-zh="确认打印仍在进行">Know when to wait at the kiosk</h3>
+          <p class="sc-desc" data-en="Checkmarks show that passenger and baggage checks are complete. The progress bar tells passengers to wait while their documents print." data-zh="旅客信息和行李核验完成后，屏幕会打勾。打印进度条让旅客知道凭证仍在输出，可以留在机前等候。">Checkmarks show that passenger and baggage checks are complete. The progress bar tells passengers to wait while their documents print.</p>
+        </div>
+      </article>
+      <article class="sc" id="kiosk-panel-collect">
+        <div class="kiosk-stage"><div class="kiosk-frame" lang="en" translate="no">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 326" role="img" aria-label="Collect your documents" lang="en" font-family="Inter, Arial, sans-serif">
+          <rect x="0" y="0" width="520" height="326" rx="0" fill="#fafbf6"/>
+          <rect x="0" y="0" width="520" height="44" rx="0" fill="#083b3e"/>
+          <text x="22" y="29" font-size="23" font-weight="750" fill="#ffffff" letter-spacing="-1">SNA</text>
+          <path d="M82 12v20" fill="none" stroke="#6b948a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="94" y="27" font-size="15" font-weight="520" fill="#e5efe7" >Self check-in</text>
+          <text x="423" y="26" font-size="11" font-weight="550" fill="#e1ede6" text-anchor="end" letter-spacing=".35">22 FEB   ·   11:26 AM</text>
+          <path d="M436 13v18" fill="none" stroke="#6b948a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="459" cy="22" r="7" fill="none" stroke="#e3f1e9" stroke-width="1.1"/>
+          <path d="M452 22h14m-7-7q-6 7 0 14 6-7 0-14" fill="none" stroke="#e3f1e9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="473" y="27" font-size="13" font-weight="650" fill="#ffffff" >EN</text>
+          <text x="22" y="96" font-size="32" font-weight="700" fill="#103e3c" letter-spacing="-1.25">You’re checked in</text>
+          <text x="22" y="131" font-size="16" font-weight="500" fill="#103e3c" >Collect your boarding pass</text>
+          <text x="22" y="153" font-size="16" font-weight="500" fill="#103e3c" >and bag tag from the tray.</text>
+          <text x="22" y="183" font-size="14" font-weight="550" fill="#405f5b" >Attach the tag to your bag.</text>
+          <rect x="22" y="217" width="185" height="34" rx="7" fill="#083b3e"/>
+          <text x="35" y="239" font-size="14" font-weight="650" fill="#ffffff" >Exit to security</text>
+          <g transform="translate(179 234)">
+          <path d="M0 0h12m-5-5 5 5-5 5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <g transform="translate(305 64)">
+          <defs>
+          <clipPath id="sna-kiosk-art-4">
+          <rect width="193" height="194" rx="13"/>
+          </clipPath>
+          </defs>
+          <g clip-path="url(#sna-kiosk-art-4)">
+          <rect x="0" y="0" width="193" height="194" rx="0" fill="#d5eadb"/>
+          <g transform="translate(42 61) rotate(8 58 32)">
+          <rect x="0" y="0" width="117" height="65" rx="5" fill="#9dc3ac" stroke="#103e3c"/>
+          <path d="M87 2v61" fill="none" stroke="#548a70" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 3"/>
+          </g>
+          <g transform="translate(33 69) rotate(-9 60 34)">
+          <rect x="0" y="0" width="123" height="68" rx="6" fill="#fffef7" stroke="#103e3c"/>
+          <path d="M89 3v61" fill="none" stroke="#94ac9e" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 3"/>
+          <text x="9" y="22" font-size="18" font-weight="720" fill="#103e3c" >SNA</text>
+          <path d="M10 30h48" fill="none" stroke="#769987" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <g transform="translate(10 40) scale(0.95)">
+          <rect x="0" y="0" width="2" height="12" rx="0" fill="#103e3c"/>
+          <rect x="3.4" y="0" width="1" height="12" rx="0" fill="#103e3c"/>
+          <rect x="5.8" y="0" width="3" height="12" rx="0" fill="#103e3c"/>
+          <rect x="10.2" y="0" width="1" height="12" rx="0" fill="#103e3c"/>
+          <rect x="12.6" y="0" width="2" height="12" rx="0" fill="#103e3c"/>
+          <rect x="16.0" y="0" width="1" height="12" rx="0" fill="#103e3c"/>
+          <rect x="18.4" y="0" width="3" height="12" rx="0" fill="#103e3c"/>
+          <rect x="22.799999999999997" y="0" width="2" height="12" rx="0" fill="#103e3c"/>
+          <rect x="26.199999999999996" y="0" width="2" height="12" rx="0" fill="#103e3c"/>
+          <rect x="29.599999999999994" y="0" width="1" height="12" rx="0" fill="#103e3c"/>
+          <rect x="31.999999999999993" y="0" width="2" height="12" rx="0" fill="#103e3c"/>
+          <rect x="35.39999999999999" y="0" width="3" height="12" rx="0" fill="#103e3c"/>
+          <rect x="39.79999999999999" y="0" width="1" height="12" rx="0" fill="#103e3c"/>
+          <rect x="42.19999999999999" y="0" width="2" height="12" rx="0" fill="#103e3c"/>
+          <rect x="45.59999999999999" y="0" width="1" height="12" rx="0" fill="#103e3c"/>
+          <rect x="47.999999999999986" y="0" width="2" height="12" rx="0" fill="#103e3c"/>
+          <rect x="51.399999999999984" y="0" width="3" height="12" rx="0" fill="#103e3c"/>
+          <rect x="55.79999999999998" y="0" width="1" height="12" rx="0" fill="#103e3c"/>
+          </g>
+          <path d="m101 27 4 6 6-11" fill="none" stroke="#126c64" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <circle cx="144" cy="126" r="17" fill="#126c64" stroke="#edf7e9" stroke-width="2"/>
+          <path d="m136 126 5 5 10-12" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          </g>
+          <path d="M0 278h520" fill="none" stroke="#d6dfd7" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="30" cy="302" r="7.8" fill="#126c64"/>
+          <g transform="translate(30 302)">
+          <path d="m-3.6 0 2.5 2.6 4.6-5.1" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="45" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Identify</text>
+          <path d="M109 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="154" cy="302" r="7.8" fill="#126c64"/>
+          <g transform="translate(154 302)">
+          <path d="m-3.6 0 2.5 2.6 4.6-5.1" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="169" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Select</text>
+          <path d="M233 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="277" cy="302" r="7.8" fill="#126c64"/>
+          <g transform="translate(277 302)">
+          <path d="m-3.6 0 2.5 2.6 4.6-5.1" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="292" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Print</text>
+          <path d="M356 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="401" cy="302" r="7.8" fill="#126c64"/>
+          <g transform="translate(401 302)">
+          <path d="m-3.6 0 2.5 2.6 4.6-5.1" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="416" y="306.5" font-size="13" font-weight="650" fill="#126c64" >Collect</text>
+          </svg>
+        </div></div>
+        <div class="sc-info">
+          <h3 class="sc-name" data-en="Collect documents and head to security" data-zh="领取凭证后前往安检">Collect documents and head to security</h3>
+          <p class="sc-desc" data-en="The final screen reminds passengers to take their boarding pass and attach their bag tag before leaving the kiosk." data-zh="完成页提醒旅客取走登机牌、贴好行李标签，再前往安检。">The final screen reminds passengers to take their boarding pass and attach their bag tag before leaving the kiosk.</p>
+        </div>
+      </article>
+      <article class="sc" id="kiosk-panel-restart">
+        <div class="kiosk-stage"><div class="kiosk-frame" lang="en" translate="no">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 326" role="img" aria-label="Automatic recovery" lang="en" font-family="Inter, Arial, sans-serif">
+          <rect x="0" y="0" width="520" height="326" rx="0" fill="#fafbf6"/>
+          <rect x="0" y="0" width="520" height="44" rx="0" fill="#083b3e"/>
+          <text x="22" y="29" font-size="23" font-weight="750" fill="#ffffff" letter-spacing="-1">SNA</text>
+          <path d="M82 12v20" fill="none" stroke="#6b948a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="94" y="27" font-size="15" font-weight="520" fill="#e5efe7" >Self check-in</text>
+          <text x="423" y="26" font-size="11" font-weight="550" fill="#e1ede6" text-anchor="end" letter-spacing=".35">22 FEB   ·   11:26 AM</text>
+          <path d="M436 13v18" fill="none" stroke="#6b948a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="459" cy="22" r="7" fill="none" stroke="#e3f1e9" stroke-width="1.1"/>
+          <path d="M452 22h14m-7-7q-6 7 0 14 6-7 0-14" fill="none" stroke="#e3f1e9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="473" y="27" font-size="13" font-weight="650" fill="#ffffff" >EN</text>
+          <text x="22" y="96" font-size="32" font-weight="700" fill="#103e3c" letter-spacing="-1.25">Printer paused</text>
+          <text x="22" y="131" font-size="16" font-weight="500" fill="#103e3c" >We’re restarting the printer.</text>
+          <text x="22" y="153" font-size="16" font-weight="500" fill="#103e3c" >Please stay at this kiosk.</text>
+          <rect x="22" y="203" width="245" height="7" rx="3.5" fill="#e8d9c8"/>
+          <rect x="22" y="203" width="86" height="7" rx="3.5" fill="#ae6b38"/>
+          <text x="22" y="237" font-size="13" font-weight="600" fill="#8b4c23" >Automatic restart in progress…</text>
+          <g transform="translate(305 64)">
+          <defs>
+          <clipPath id="sna-kiosk-art-5">
+          <rect width="193" height="194" rx="13"/>
+          </clipPath>
+          </defs>
+          <g clip-path="url(#sna-kiosk-art-5)">
+          <rect x="0" y="0" width="193" height="194" rx="0" fill="#fae9d5"/>
+          <rect x="48" y="53" width="99" height="70" rx="8" fill="#fdfaf0" stroke="#8b4c23"/>
+          <rect x="57" y="62" width="81" height="46" rx="4" fill="#edcca4"/>
+          <path d="M86 124v13m24-13v13m-38 4h52" fill="none" stroke="#8b4c23" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="98" cy="115" r="2" fill="#8b4c23"/>
+          <path d="M110 80a15 15 0 1 0 1 16m-1-22v9h-9" fill="none" stroke="#8b4c23" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          </g>
+          <path d="M0 278h520" fill="none" stroke="#d6dfd7" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="30" cy="302" r="7.8" fill="#126c64"/>
+          <g transform="translate(30 302)">
+          <path d="m-3.6 0 2.5 2.6 4.6-5.1" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="45" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Identify</text>
+          <path d="M109 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="154" cy="302" r="7.8" fill="#126c64"/>
+          <g transform="translate(154 302)">
+          <path d="m-3.6 0 2.5 2.6 4.6-5.1" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="169" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Select</text>
+          <path d="M233 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="277" cy="302" r="7.3" fill="none" stroke="#8b4c23" stroke-width="1.7"/>
+          <circle cx="277" cy="302" r="3.4" fill="#8b4c23"/>
+          <text x="292" y="306.5" font-size="13" font-weight="650" fill="#8b4c23" >Print</text>
+          <path d="M356 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="401" cy="302" r="7.1" fill="none" stroke="#91a49b" stroke-width="1.2"/>
+          <text x="416" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Collect</text>
+          </svg>
+        </div></div>
+        <div class="sc-info">
+          <h3 class="sc-name" data-en="Show what the kiosk is doing" data-zh="告诉旅客设备正在自检">Show what the kiosk is doing</h3>
+          <p class="sc-desc" data-en="When the kiosk detects a fault, it explains the automatic recovery attempt so passengers know they can wait without starting over." data-zh="检测到故障时，界面说明设备正在尝试恢复，减少旅客反复点击或重新排队的顾虑。">When the kiosk detects a fault, it explains the automatic recovery attempt so passengers know they can wait without starting over.</p>
+        </div>
+      </article>
+      <article class="sc" id="kiosk-panel-handoff">
+        <div class="kiosk-stage"><div class="kiosk-frame" lang="en" translate="no">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 326" role="img" aria-label="Continue with an agent" lang="en" font-family="Inter, Arial, sans-serif">
+          <rect x="0" y="0" width="520" height="326" rx="0" fill="#fafbf6"/>
+          <rect x="0" y="0" width="520" height="44" rx="0" fill="#083b3e"/>
+          <text x="22" y="29" font-size="23" font-weight="750" fill="#ffffff" letter-spacing="-1">SNA</text>
+          <path d="M82 12v20" fill="none" stroke="#6b948a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="94" y="27" font-size="15" font-weight="520" fill="#e5efe7" >Self check-in</text>
+          <text x="423" y="26" font-size="11" font-weight="550" fill="#e1ede6" text-anchor="end" letter-spacing=".35">22 FEB   ·   11:26 AM</text>
+          <path d="M436 13v18" fill="none" stroke="#6b948a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="459" cy="22" r="7" fill="none" stroke="#e3f1e9" stroke-width="1.1"/>
+          <path d="M452 22h14m-7-7q-6 7 0 14 6-7 0-14" fill="none" stroke="#e3f1e9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="473" y="27" font-size="13" font-weight="650" fill="#ffffff" >EN</text>
+          <text x="22" y="96" font-size="32" font-weight="700" fill="#103e3c" letter-spacing="-1.25">Fast-track counter</text>
+          <text x="22" y="131" font-size="16" font-weight="500" fill="#103e3c" >This printer is out of paper.</text>
+          <text x="22" y="154" font-size="16" font-weight="500" fill="#103e3c" >Head to the fast-track counter</text>
+          <text x="22" y="176" font-size="16" font-weight="500" fill="#103e3c" >to finish with an agent.</text>
+          <rect x="22" y="208" width="245" height="7" rx="3.5" fill="#dfdfd2"/>
+          <rect x="22" y="208" width="180" height="7" rx="3.5" fill="#126c64"/>
+          <text x="22" y="240" font-size="13" font-weight="550" fill="#405f5b" >Sending your details to the agent…</text>
+          <g transform="translate(305 64)">
+          <defs>
+          <clipPath id="sna-kiosk-art-6">
+          <rect width="193" height="194" rx="13"/>
+          </clipPath>
+          </defs>
+          <g clip-path="url(#sna-kiosk-art-6)">
+          <rect x="0" y="0" width="193" height="194" rx="0" fill="#fae9d5"/>
+          <path d="M57 108v-8q1-14 15-18l7 8 8-8q15 4 16 18v8" fill="#86ac98" stroke="#103e3c" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="79" cy="69" r="12" fill="#f9f9ee" stroke="#103e3c" stroke-width="1.7"/>
+          <path d="M44 104h101v8H44z" fill="#fdfdf1" stroke="#103e3c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M50 112h88v27H50z" fill="#acc7b5" stroke="#103e3c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M112 84h25l-4 15h-25zM119 100l2 4" fill="#e3ecdf" stroke="#103e3c" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="116" y="46" width="38" height="25" rx="5" fill="#083b3e"/>
+          <g transform="translate(129 58)">
+          <path d="M0 0h12m-5-5 5 5-5 5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          </g>
+          </g>
+          <path d="M0 278h520" fill="none" stroke="#d6dfd7" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="30" cy="302" r="7.8" fill="#126c64"/>
+          <g transform="translate(30 302)">
+          <path d="m-3.6 0 2.5 2.6 4.6-5.1" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="45" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Identify</text>
+          <path d="M109 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="154" cy="302" r="7.8" fill="#126c64"/>
+          <g transform="translate(154 302)">
+          <path d="m-3.6 0 2.5 2.6 4.6-5.1" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="169" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Select</text>
+          <path d="M233 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="277" cy="302" r="7.3" fill="none" stroke="#8b4c23" stroke-width="1.7"/>
+          <circle cx="277" cy="302" r="3.4" fill="#8b4c23"/>
+          <text x="292" y="306.5" font-size="13" font-weight="650" fill="#8b4c23" >Print</text>
+          <path d="M356 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="401" cy="302" r="7.1" fill="none" stroke="#91a49b" stroke-width="1.2"/>
+          <text x="416" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Collect</text>
+          </svg>
+        </div></div>
+        <div class="sc-info">
+          <h3 class="sc-name" data-en="Continue at the fast-track counter" data-zh="在快速柜台继续办理">Continue at the fast-track counter</h3>
+          <p class="sc-desc" data-en="If recovery fails, the kiosk sends the check-in details to staff and directs the passenger to the fast-track counter." data-zh="如果设备无法恢复，系统会把已填写的值机资料转交工作人员，并指引旅客前往快速柜台。">If recovery fails, the kiosk sends the check-in details to staff and directs the passenger to the fast-track counter.</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ======================== REFLECTION ======================== -->
+<section id="reflection" style="background:var(--bg2);">
+  <div style="max-width:560px;">
+    <p class="section-label reveal" data-zh="04 — 回顾" data-en="04 — Reflect">04 — Reflect</p>
+    <h2 class="section-title reveal">
+      <span data-zh="设计<br><em>反思</em>" data-en="Key<br><em>Takeaways</em>">
+        Key<br><em>Takeaways</em>
+      </span>
+    </h2>
+  </div>
+  <div class="reflection-grid">
+    <div class="reflection-card reveal">
+      <div class="reflection-num">01</div>
+      <div class="reflection-title" data-zh="田野观察的力量" data-en="The power of field observation">The power of field observation</div>
+      <p class="reflection-text"
+        data-zh="亲眼观察旅客在设备前反复点击、最终放弃排队，这一幕远比任何调研数据更有说服力。真实场景中的细节——肢体语言、等待时的犹豫——正是设计洞察的来源。"
+        data-en="Watching a passenger tap the screen repeatedly before giving up and re-queuing made the problem viscerally real. Field notes and direct observation surface details — body language, hesitation — that surveys never capture.">
+        Watching a passenger tap the screen before giving up and re-queuing made the problem viscerally real. Field notes surface details surveys never capture.
+      </p>
+    </div>
+    <div class="reflection-card reveal">
+      <div class="reflection-num">02</div>
+      <div class="reflection-title" data-zh="双端用户视角缺一不可" data-en="Both sides of the system matter">Both sides of the system matter</div>
+      <p class="reflection-text"
+        data-zh="将旅客与操作员的共情地图并列分析，揭示了系统的双重失效：旅客感到迷失无助，而工作人员则处于信息盲区、被动应对。好的系统设计必须同时服务两端用户。"
+        data-en="Mapping both the passenger and operator revealed a two-sided failure: passengers felt lost, operators were reactive and information-blind. Good system design must serve both ends simultaneously.">
+        Mapping both users revealed a two-sided failure. Good system design must serve passengers and operators simultaneously.
+      </p>
+    </div>
+    <div class="reflection-card reveal">
+      <div class="reflection-num">03</div>
+      <div class="reflection-title" data-zh="系统错误不能是终点" data-en="Errors should never be dead ends">Errors should never be dead ends</div>
+      <p class="reflection-text"
+        data-zh="设计中最关键的决策是：将错误从&ldquo;终止节点&rdquo;转变为&ldquo;过渡节点&rdquo;——系统自动接管、数据无缝流转，旅客被引导到下一步，而非被迫重新开始。这才是真正的弹性体验设计。"
+        data-en="The most important design decision was treating errors as transitions, not dead ends — auto-recovery, seamless data handoff, and clear re-routing. Resilience by design, not recovery by luck.">
+        The most important decision was treating errors as transitions, not dead ends — auto-recovery, data handoff, and clear re-routing.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <span data-zh="© 2026 Xu Wang. 保留所有权利." data-en="© 2026 Xu Wang. All rights reserved.">© 2026 Xu Wang. All rights reserved.</span>
+  <div class="footer-legal">
+    <a href="index.html#work" data-zh="返回作品集" data-en="Back to Work">Back to Work</a>
+    <a href="index.html#contact" data-zh="联系" data-en="Contact">Contact</a>
+    <span>SNA Smart Check-in · Winter 2026</span>
+  </div>
+</footer>
+
+<script>
+  (() => {
+    const gallery = document.querySelector('#ui-screens .kiosk-gallery');
+    const tablist = gallery.querySelector('.kiosk-options');
+    const tabs = [...tablist.querySelectorAll('.kiosk-tab')];
+    const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
+    const compact = matchMedia('(max-width: 760px)');
+
+    function select(index) {
+      tabs.forEach((tab, i) => {
+        const active = i === index;
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+        panels[i].hidden = !active;
+      });
+    }
+    function setOrientation() {
+      tablist.setAttribute('aria-orientation', compact.matches ? 'horizontal' : 'vertical');
+    }
+
+    tabs.forEach((tab, index) => {
+      const panel = panels[index];
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', tab.id);
+      panel.tabIndex = 0;
+      tab.addEventListener('click', () => {
+        select(index);
+        tab.focus({preventScroll: true});
+      });
+    });
+    tablist.addEventListener('keydown', event => {
+      const index = tabs.indexOf(event.target);
+      if (index < 0) return;
+      let next;
+      switch (event.key) {
+        case 'Home': next = 0; break;
+        case 'End': next = tabs.length - 1; break;
+        case 'ArrowUp':
+          if (compact.matches) return;
+          // Fall through to the previous tab.
+        case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break;
+        case 'ArrowDown':
+          if (compact.matches) return;
+          // Fall through to the next tab.
+        case 'ArrowRight': next = (index + 1) % tabs.length; break;
+        default: return;
+      }
+      event.preventDefault();
+      select(next);
+      tabs[next].focus();
+    });
+
+    select(0);
+    setOrientation();
+    compact.addEventListener('change', setOrientation);
+    gallery.classList.add('is-ready');
+    tablist.hidden = false;
+  })();
+</script>
+<dialog class="map-dialog" id="system-map-viewer" aria-labelledby="viewer-title" closedby="any">
+  <div class="map-toolbar">
+    <h3 id="viewer-title" data-en="Full System Visualization" data-zh="完整系统可视化">Full System Visualization</h3>
+    <div class="map-actions">
+      <button type="button" class="map-action" data-map-size="fit" aria-pressed="false" data-en="Fit to view" data-zh="适应窗口">Fit to view</button>
+      <button type="button" class="map-action" data-map-size="actual" aria-pressed="true" data-en="Actual size" data-zh="原始尺寸">Actual size</button>
+      <button type="button" class="map-action" id="close-system-map" autofocus><span data-en="Close" data-zh="关闭">Close</span></button>
+    </div>
+  </div>
+  <div class="map-scroll" tabindex="0" role="region" aria-labelledby="viewer-title">
+    <div class="system-sheet"><img src="env-viz.png" width="1536" height="1024" alt="SNA airport system diagram" aria-labelledby="viewer-title" aria-describedby="system-map-summary"></div>
+  </div>
+</dialog>
+<script>
+  (() => {
+    const viewer = document.getElementById('system-map-viewer');
+    if (typeof viewer.showModal !== 'function') return;
+    const openLink = document.getElementById('open-system-map');
+    const scrollArea = viewer.querySelector('.map-scroll');
+    const sizeButtons = viewer.querySelectorAll('[data-map-size]');
+    function setSize(size) {
+      scrollArea.classList.toggle('is-fit', size === 'fit');
+      sizeButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mapSize === size)));
+      scrollArea.scrollTo(0, 0);
+    }
+    openLink.setAttribute('aria-haspopup', 'dialog');
+    openLink.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      viewer.showModal();
+      setSize('actual');
+    });
+    sizeButtons.forEach(button => button.addEventListener('click', () => setSize(button.dataset.mapSize)));
+    document.getElementById('close-system-map').addEventListener('click', () => viewer.close());
+    viewer.addEventListener('close', () => openLink.focus({preventScroll: true}));
+  })();
+</script>
+<script src="case-study.js"></script>
+</body>
+</html>

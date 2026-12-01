@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SNA self check-in kiosk</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body { font-family: Inter, Arial, sans-serif; color: #233e3b; }
+    .studio {
+      min-height: 100vh;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      isolation: isolate;
+      background:
+        radial-gradient(ellipse at 15% 0%, #f4f7ed 0%, transparent 60%),
+        radial-gradient(ellipse at 95% 10%, #a4c8bc 0%, transparent 64%),
+        linear-gradient(155deg, #dae9de 20%, #c6ddce 67%, #a9c6bc);
+    }
+    .kiosk {
+      position: relative;
+      width: min(87vw, 112vh, 920px);
+      width: min(87vw, 112svh, 920px);
+      margin: 0;
+      container-type: inline-size;
+    }
+    .kiosk::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      left: 4%;
+      bottom: -1%;
+      width: 92%;
+      height: 9%;
+      border-radius: 50%;
+      background: #284d4055;
+      filter: blur(2.3cqw);
+    }
+    .housing {
+      position: relative;
+      padding: 1.75cqw 1.75cqw 0;
+      border-radius: 3.8cqw;
+      border: 1px solid #71867e;
+      background: linear-gradient(114deg, #e9efea, #ccd8d0 44%, #a5b8ae);
+      box-shadow: inset 0 .22cqw .22cqw #fff, inset 0 -.45cqw .16cqw #83958d,
+                  0 1.7cqw 2.7cqw -1.65cqw #284d438f;
+    }
+    .glass {
+      padding: .82cqw;
+      border-radius: 2.35cqw;
+      background: linear-gradient(135deg, #364d4a, #172f2d 70%);
+      box-shadow: 0 0 0 1px #62736e, 0 .2cqw .1cqw #f5faf2;
+    }
+    .glass > svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 1.6cqw;
+    }
+    .console {
+      height: 11.7cqw;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 4.5cqw .4cqw;
+    }
+    .module {
+      display: grid;
+      justify-items: center;
+      gap: .7cqw;
+      font-size: 1.56cqw;
+      line-height: 1;
+      font-weight: 620;
+      letter-spacing: .025em;
+    }
+    .reader {
+      width: 12.4cqw;
+      height: 4.25cqw;
+      position: relative;
+      display: grid;
+      place-items: center;
+      border-radius: 1cqw;
+      background: linear-gradient(156deg, #4c6763, #183735 70%);
+      box-shadow: inset 0 .2cqw .22cqw #183330, 0 .19cqw .14cqw #f7fbf7;
+    }
+    .reader svg { width: 5cqw; height: 2.5cqw; }
+    .outlet {
+      width: 28cqw;
+      height: 2.15cqw;
+      margin: 1.05cqw 0;
+      border-radius: .8cqw;
+      border: .3cqw solid #8c9e95;
+      background: linear-gradient(#102a27 18%, #2d443d 55%, #486258);
+      box-shadow: 0 .17cqw .12cqw #f7fbf7;
+    }
+    .stand {
+      width: 40%;
+      height: 4cqw;
+      margin: 0 auto;
+      background: linear-gradient(90deg, #8fa399, #b3c1b7 10%, #91a499 85%, #788d81);
+      box-shadow: inset 0 .85cqw .6cqw #384f443e;
+    }
+    .foot {
+      width: 52%;
+      height: 1.15cqw;
+      margin: 0 auto;
+      border-radius: 1.1cqw 1.1cqw .5cqw .5cqw;
+      background: linear-gradient(#b6c7b9, #899f91);
+      box-shadow: 0 .3cqw .6cqw #4c6b5a73;
+    }
+    @media (max-width: 520px) and (orientation: portrait) {
+      .kiosk { width: 95%; }
+    }
+  </style>
+</head>
+<body>
+  <main class="studio" aria-label="SNA self check-in kiosk preview">
+    <figure class="kiosk">
+      <div class="housing">
+        <div class="glass">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 326" role="img" aria-label="Identify yourself" lang="en" font-family="Inter, Arial, sans-serif">
+          <rect x="0" y="0" width="520" height="326" rx="0" fill="#fafbf6"/>
+          <rect x="0" y="0" width="520" height="44" rx="0" fill="#083b3e"/>
+          <text x="22" y="29" font-size="23" font-weight="750" fill="#ffffff" letter-spacing="-1">SNA</text>
+          <path d="M82 12v20" fill="none" stroke="#6b948a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="94" y="27" font-size="15" font-weight="520" fill="#e5efe7" >Self check-in</text>
+          <text x="423" y="26" font-size="11" font-weight="550" fill="#e1ede6" text-anchor="end" letter-spacing=".35">22 FEB   ·   11:26 AM</text>
+          <path d="M436 13v18" fill="none" stroke="#6b948a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="459" cy="22" r="7" fill="none" stroke="#e3f1e9" stroke-width="1.1"/>
+          <path d="M452 22h14m-7-7q-6 7 0 14 6-7 0-14" fill="none" stroke="#e3f1e9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="473" y="27" font-size="13" font-weight="650" fill="#ffffff" >EN</text>
+          <text x="22" y="96" font-size="32" font-weight="700" fill="#103e3c" letter-spacing="-1.25">Welcome to SNA</text>
+          <text x="22" y="129" font-size="16" font-weight="500" fill="#103e3c" >Scan your ID or boarding pass</text>
+          <text x="22" y="151" font-size="16" font-weight="500" fill="#103e3c" >to find your booking.</text>
+          <rect x="22" y="183" width="180" height="34" rx="7" fill="#083b3e"/>
+          <text x="35" y="205" font-size="14" font-weight="650" fill="#ffffff" >Scan document</text>
+          <g transform="translate(174 200)">
+          <path d="M0 0h12m-5-5 5 5-5 5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <text x="22" y="245" font-size="14" font-weight="650" fill="#126c64" >Enter ticket number</text>
+          <path d="m167 236 5 5-5 5" fill="none" stroke="#126c64" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          <g transform="translate(305 64)">
+          <defs>
+          <clipPath id="sna-kiosk-art-1">
+          <rect width="193" height="194" rx="13"/>
+          </clipPath>
+          </defs>
+          <g clip-path="url(#sna-kiosk-art-1)">
+          <rect x="0" y="0" width="193" height="194" rx="0" fill="#d5eadb"/>
+          <g transform="translate(40 53) rotate(8 56 36)">
+          <rect x="0" y="0" width="112" height="72" rx="6" fill="#88b9a3" stroke="#103e3c"/>
+          <path d="M10 11h87" fill="none" stroke="#467e6b" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <g transform="translate(37 64) rotate(-8 58 37)">
+          <rect x="0" y="0" width="117" height="75" rx="7" fill="#fdfef8" stroke="#103e3c"/>
+          <rect x="9" y="11" width="29" height="34" rx="4" fill="#d8e9dd"/>
+          <circle cx="23.5" cy="23" r="4.6" fill="#52796d"/>
+          <path d="M16 38q1-10 7.5-10t8 10" fill="#52796d" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M48 18h46m-46 9h34m-34 9h42" fill="none" stroke="#6c8b7d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <g transform="translate(11 54) scale(0.96)">
+          <rect x="0" y="0" width="2" height="10" rx="0" fill="#103e3c"/>
+          <rect x="3.4" y="0" width="1" height="10" rx="0" fill="#103e3c"/>
+          <rect x="5.8" y="0" width="3" height="10" rx="0" fill="#103e3c"/>
+          <rect x="10.2" y="0" width="1" height="10" rx="0" fill="#103e3c"/>
+          <rect x="12.6" y="0" width="2" height="10" rx="0" fill="#103e3c"/>
+          <rect x="16.0" y="0" width="1" height="10" rx="0" fill="#103e3c"/>
+          <rect x="18.4" y="0" width="3" height="10" rx="0" fill="#103e3c"/>
+          <rect x="22.799999999999997" y="0" width="2" height="10" rx="0" fill="#103e3c"/>
+          <rect x="26.199999999999996" y="0" width="2" height="10" rx="0" fill="#103e3c"/>
+          <rect x="29.599999999999994" y="0" width="1" height="10" rx="0" fill="#103e3c"/>
+          <rect x="31.999999999999993" y="0" width="2" height="10" rx="0" fill="#103e3c"/>
+          <rect x="35.39999999999999" y="0" width="3" height="10" rx="0" fill="#103e3c"/>
+          <rect x="39.79999999999999" y="0" width="1" height="10" rx="0" fill="#103e3c"/>
+          <rect x="42.19999999999999" y="0" width="2" height="10" rx="0" fill="#103e3c"/>
+          <rect x="45.59999999999999" y="0" width="1" height="10" rx="0" fill="#103e3c"/>
+          <rect x="47.999999999999986" y="0" width="2" height="10" rx="0" fill="#103e3c"/>
+          <rect x="51.399999999999984" y="0" width="3" height="10" rx="0" fill="#103e3c"/>
+          <rect x="55.79999999999998" y="0" width="1" height="10" rx="0" fill="#103e3c"/>
+          </g>
+          </g>
+          <path d="M26 58V46h13m113 0h14v13m0 73v13h-13m-114 0H26v-13" fill="none" stroke="#126c64" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M31 104h129" fill="none" stroke="#328e77" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/>
+          </g>
+          </g>
+          <path d="M0 278h520" fill="none" stroke="#d6dfd7" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="30" cy="302" r="7.3" fill="none" stroke="#126c64" stroke-width="1.7"/>
+          <circle cx="30" cy="302" r="3.4" fill="#126c64"/>
+          <text x="45" y="306.5" font-size="13" font-weight="650" fill="#126c64" >Identify</text>
+          <path d="M109 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="154" cy="302" r="7.1" fill="none" stroke="#91a49b" stroke-width="1.2"/>
+          <text x="169" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Select</text>
+          <path d="M233 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="277" cy="302" r="7.1" fill="none" stroke="#91a49b" stroke-width="1.2"/>
+          <text x="292" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Print</text>
+          <path d="M356 302h20" fill="none" stroke="#a6b9ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="401" cy="302" r="7.1" fill="none" stroke="#91a49b" stroke-width="1.2"/>
+          <text x="416" y="306.5" font-size="13" font-weight="500" fill="#405f5b" >Collect</text>
+          </svg>
+        </div>
+        <div class="console" aria-hidden="true">
+          <div class="module">
+            <div class="reader">
+              <svg viewBox="0 0 60 30" fill="none" stroke="#b0d9be" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 10V5h9m24 0h9v5m0 10v5h-9m-24 0H9v-5"/>
+                <path d="M20 15h20" stroke-width="1.6"/>
+              </svg>
+            </div>
+            <span>Scan ID</span>
+          </div>
+          <div class="module">
+            <div class="outlet"></div>
+            <span>Collect documents</span>
+          </div>
+        </div>
+      </div>
+      <div class="stand" aria-hidden="true"></div>
+      <div class="foot" aria-hidden="true"></div>
+    </figure>
+  </main>
+</body>
+</html>
