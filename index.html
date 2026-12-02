@@ -12,8 +12,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="shark-preview.css?v=sharks-only">
 </head>
 <body>
+  <canvas id="sharkCanvas" aria-hidden="true"></canvas>
   <a class="skip-link" href="#work" data-en="Skip to selected work" data-zh="跳至精选项目">跳至精选项目</a>
   <nav class="site-nav" aria-label="主导航" data-label-en="Main navigation" data-label-zh="主导航">
     <a class="brand" href="#top" aria-label="Xu Wang，返回首页" data-label-en="Xu Wang, home" data-label-zh="Xu Wang，返回首页">
@@ -192,9 +194,11 @@
   <footer class="page-shell">
     <span>© 2026 Xu Wang</span>
     <span data-en="Designed with curiosity. Built with care." data-zh="保持好奇，认真设计。">保持好奇，认真设计。</span>
+    <a class="ocean-credit" href="https://github.com/Timelk/dsh-ascii-sharks" target="_blank" rel="noopener">ASCII Sharks ↗</a>
     <a href="#top" data-en="Back to top ↑" data-zh="返回顶部 ↑">返回顶部 ↑</a>
   </footer>
 
   <script src="script.js"></script>
+  <script type="module" src="shark-preview.js?v=water"></script>
 </body>
 </html>
