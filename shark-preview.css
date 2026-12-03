@@ -11,7 +11,6 @@ body { isolation: isolate; }
   opacity: .52;
 }
 main, footer { position: relative; z-index: 1; }
-.mobile-shark-swimmer { opacity: .52; }
 body::before, body::after, main::before { content: none; }
 .hero-copy, .about-copy, .section-heading, .project-archive {
   position: relative;
@@ -25,13 +24,12 @@ body::before, body::after, main::before { content: none; }
   pointer-events: none;
   background: radial-gradient(ellipse closest-side, rgb(246 248 252 / .78) 35%, rgb(246 248 252 / .58) 74%, transparent);
 }
-.ocean-credit { color: var(--muted); white-space: nowrap; }
+#sharkCanvas ~ footer .ocean-credit { display: inline; }
+.ocean-credit { display: none; color: var(--muted); white-space: nowrap; }
 @media (max-width: 720px) {
-  /* The outer terminal frame already blurs the moving background. */
   .terminal { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  #sharkCanvas, .mobile-shark-swimmer { opacity: .45; }
   :is(.hero-copy, .about-copy, .section-heading, .project-archive)::before { inset: -16px -8px; }
 }
 @media (forced-colors: active), print {
-  #sharkCanvas, .mobile-shark-swimmer { display: none; }
+  #sharkCanvas { display: none; }
 }
