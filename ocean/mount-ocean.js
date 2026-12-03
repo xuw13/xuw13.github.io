@@ -11,7 +11,6 @@ const foreground = [
 
 /** Mount one dark-ink or light-ink ocean. The caller controls the canvas's CSS box. */
 export function mountOcean(canvas, { dark = true, fullscreen = !dark } = {}) {
-  const framePeriod = 1000 / (fullscreen ? 24 : 30);
   const renderer = new AsciiRenderer(canvas, { sharksOnly: fullscreen });
   renderer.setFontFamily('ui-monospace, Menlo, monospace');
   renderer.setCellSize(4);
@@ -21,9 +20,11 @@ export function mountOcean(canvas, { dark = true, fullscreen = !dark } = {}) {
 
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let world;
-  let last = 0;
-  let raf = 0;
-  let visible = false;
+  let lastPaint = 0;
+  let nextPaint = 0;
+  let raf = null;
+  let visible = fullscreen;
+  let hasSize = false;
   let destroyed = false;
   let ratio = 0;
   let press = null;
@@ -51,7 +52,8 @@ export function mountOcean(canvas, { dark = true, fullscreen = !dark } = {}) {
   function resize() {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    if (!width || !height || destroyed) return;
+    hasSize = width > 0 && height > 0;
+    if (!hasSize || destroyed) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2400000 / (width * height)));
     if (width === world?.width && height === world?.height && ratio === dpr) return;
     renderer.clearSplash();
@@ -96,7 +98,8 @@ export function mountOcean(canvas, { dark = true, fullscreen = !dark } = {}) {
         const third = world.sharks.find(shark => shark.kind === 'mako');
         compose(third, width * .16, height * .17, Math.min(195, width * .14, height * .21), .32);
       } else if (mobile) {
-        compose(main, width * .70, Math.min(110, height * .145), primaryLength(width, height), -.14);
+        compose(main, width * .70, Math.min(110, height * .145), primaryLength(width, height), Math.PI - .14);
+        main.speed = 36;
       } else {
         compose(main, width * .51, height * .49, primaryLength(width, height), -.32);
       }
@@ -105,29 +108,33 @@ export function mountOcean(canvas, { dark = true, fullscreen = !dark } = {}) {
   }
 
   function tick(timestamp) {
-    const elapsed = timestamp - last;
-    if (elapsed >= framePeriod) {
-      // Keep the host's text input responsive; cap catch-up after a long frame.
-      last = timestamp - elapsed % framePeriod;
-      const dt = Math.min(elapsed / 1000, .075);
-      const steps = Math.ceil(dt / step);
-      for (let i = 0; i < steps; i++) world.step(dt * .64 / steps);
+    if (timestamp + .5 >= nextPaint) {
+      const period = 1000 / (fullscreen && !narrow ? 24 : 30);
+      nextPaint += (1 + Math.floor(Math.max(0, timestamp + .5 - nextPaint) / period)) * period;
+      // Integrate real elapsed time independently of how often the browser lets us paint.
+      const dt = Math.min(Math.max(0, timestamp - lastPaint) / 1000, 1);
+      lastPaint = timestamp;
+      const swimTime = dt * (fullscreen ? .76 : .64);
+      const steps = Math.ceil(swimTime / step);
+      for (let i = 0; i < steps; i++) world.step(swimTime / steps);
       renderer.render(world, dt);
     }
     raf = requestAnimationFrame(tick);
   }
 
   function sync() {
-    cancelAnimationFrame(raf);
     if (destroyed || !world) return;
-    if (!visible || document.hidden || motion.matches) {
+    if (!visible || !hasSize || document.hidden || motion.matches) {
+      if (raf !== null) cancelAnimationFrame(raf);
+      raf = null;
       press = null;
       renderer.clearSplash();
       world.cancelInvestigation();
-      renderer.render(world, step);
+      if (hasSize && !document.hidden) renderer.render(world, step);
       return;
     }
-    last = performance.now();
+    if (raf !== null) return;
+    lastPaint = nextPaint = performance.now();
     raf = requestAnimationFrame(tick);
   }
   function move(event) {
@@ -174,10 +181,12 @@ export function mountOcean(canvas, { dark = true, fullscreen = !dark } = {}) {
     if (Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 9) splashAt(event.clientX, event.clientY);
   }
   const sizeObserver = new ResizeObserver(() => { resize(); sync(); });
-  const visibilityObserver = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); });
+  // The fixed homepage canvas already fills the viewport on its first layout.
+  const visibilityObserver = fullscreen ? null : new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); });
   resize();
   sizeObserver.observe(canvas);
-  visibilityObserver.observe(canvas);
+  visibilityObserver?.observe(canvas);
+  sync();
   document.addEventListener('visibilitychange', sync);
   motion.addEventListener('change', sync);
   if (fullscreen) {
@@ -193,9 +202,9 @@ export function mountOcean(canvas, { dark = true, fullscreen = !dark } = {}) {
 
   return () => {
     destroyed = true;
-    cancelAnimationFrame(raf);
+    if (raf !== null) cancelAnimationFrame(raf);
     sizeObserver.disconnect();
-    visibilityObserver.disconnect();
+    visibilityObserver?.disconnect();
     document.removeEventListener('visibilitychange', sync);
     motion.removeEventListener('change', sync);
     document.removeEventListener('pointerdown', rememberPress);

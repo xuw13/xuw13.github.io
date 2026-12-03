@@ -26,6 +26,8 @@ body::before, body::after, main::before { content: none; }
 }
 .ocean-credit { color: var(--muted); white-space: nowrap; }
 @media (max-width: 720px) {
+  /* The outer terminal frame already blurs the moving background. */
+  .terminal { -webkit-backdrop-filter: none; backdrop-filter: none; }
   #sharkCanvas { opacity: .45; }
   :is(.hero-copy, .about-copy, .section-heading, .project-archive)::before { inset: -16px -8px; }
 }
