@@ -1,6 +1,7 @@
 // Local canvas integration for the MIT-licensed simulation in this directory.
 import { World } from './world.js?v=splash';
 import { AsciiRenderer } from './renderer.js?v=splash';
+import { createMobileSwimmer } from './mobile-swimmer.js?v=swim3';
 
 const step = 1 / 60;
 const foreground = [
@@ -19,7 +20,9 @@ export function mountOcean(canvas, { dark = true, fullscreen = !dark } = {}) {
   renderer.setGrid(false);
 
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const touchInput = matchMedia('(pointer: coarse)');
   let world;
+  let swimmer = null;
   let lastPaint = 0;
   let nextPaint = 0;
   let raf = null;
@@ -43,9 +46,13 @@ export function mountOcean(canvas, { dark = true, fullscreen = !dark } = {}) {
     }
   }
 
+  function mobileLayout(width, height) {
+    return fullscreen && (width < 760 || (touchInput.matches && width > height && height <= 540));
+  }
+
   function primaryLength(width, height) {
     if (!fullscreen) return Math.min(width * .53, height * .97, 285);
-    if (width < 760) return Math.min(156, width * .39);
+    if (mobileLayout(width, height)) return Math.min(156, Math.min(width, height) * .39);
     return Math.min(340, width * .25, height * .33);
   }
 
@@ -59,14 +66,17 @@ export function mountOcean(canvas, { dark = true, fullscreen = !dark } = {}) {
     renderer.clearSplash();
     world?.cancelInvestigation();
     ratio = dpr;
-    const mobile = fullscreen && width < 760;
+    const mobile = mobileLayout(width, height);
+    const useSwimmer = mobile && typeof canvas.animate === 'function';
     const cell = fullscreen ? Math.min(12, Math.max(4, Math.round(width / 220))) : 4;
     if (cell !== cellSize) {
       renderer.setCellSize(cell);
       cellSize = cell;
     }
-    renderer.resize(width, height, dpr);
+    // Until the first tap, mobile cruising needs no viewport-sized pixel buffers.
+    if (!useSwimmer || renderer.width) renderer.resize(width, height, dpr);
     if (world && narrow === mobile) {
+      swimmer?.resize(width, height, primaryLength(width, height));
       // Keep the current scene when browser chrome changes the usable height.
       const scaleX = width / world.width;
       const scaleY = height / world.height;
@@ -84,8 +94,10 @@ export function mountOcean(canvas, { dark = true, fullscreen = !dark } = {}) {
       world.resize(width, height, renderer.cellWidth, renderer.cellHeight);
     } else {
       narrow = mobile;
+      swimmer?.destroy();
+      swimmer = useSwimmer ? createMobileSwimmer(canvas, width, height, primaryLength(width, height)) : null;
       const desktop = fullscreen && !mobile;
-      const species = [{kind: 'classic', size: 1}];
+      const species = swimmer ? [] : [{kind: 'classic', size: 1}];
       if (desktop) species.push({kind: 'hammerhead', size: .76}, {kind: 'mako', size: .60});
       const count = fullscreen ? 0 : Math.max(16, Math.round(width / 13));
       world = new World(species, count);
@@ -97,10 +109,10 @@ export function mountOcean(canvas, { dark = true, fullscreen = !dark } = {}) {
         compose(second, width * .27, height * .85, Math.min(238, width * .17, height * .25), -2.8);
         const third = world.sharks.find(shark => shark.kind === 'mako');
         compose(third, width * .16, height * .17, Math.min(195, width * .14, height * .21), .32);
-      } else if (mobile) {
+      } else if (mobile && !swimmer) {
         compose(main, width * .70, Math.min(110, height * .145), primaryLength(width, height), Math.PI - .14);
         main.speed = 36;
-      } else {
+      } else if (!mobile) {
         compose(main, width * .51, height * .49, primaryLength(width, height), -.32);
       }
     }
@@ -119,18 +131,30 @@ export function mountOcean(canvas, { dark = true, fullscreen = !dark } = {}) {
       for (let i = 0; i < steps; i++) world.step(swimTime / steps);
       renderer.render(world, dt);
     }
+    // Mobile cruising is composited independently. The viewport canvas only paints a tap splash.
+    if (swimmer && !renderer.splashActive) {
+      raf = null;
+      return;
+    }
     raf = requestAnimationFrame(tick);
   }
 
   function sync() {
     if (destroyed || !world) return;
-    if (!visible || !hasSize || document.hidden || motion.matches) {
+    const playing = visible && hasSize && !document.hidden && !motion.matches;
+    swimmer?.setPlaying(playing);
+    if (!playing) {
       if (raf !== null) cancelAnimationFrame(raf);
       raf = null;
       press = null;
       renderer.clearSplash();
       world.cancelInvestigation();
       if (hasSize && !document.hidden) renderer.render(world, step);
+      return;
+    }
+    if (swimmer && !renderer.splashActive) {
+      if (raf !== null) cancelAnimationFrame(raf);
+      raf = null;
       return;
     }
     if (raf !== null) return;
@@ -159,9 +183,14 @@ export function mountOcean(canvas, { dark = true, fullscreen = !dark } = {}) {
     const rect = canvas.getBoundingClientRect();
     if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) return;
     const localX = x - rect.left, localY = y - rect.top;
-    if (world.investigate(localX, localY) == null) return;
+    if (swimmer) {
+      swimmer.investigate(localX, localY);
+      if (!renderer.width) renderer.resize(world.width, world.height, ratio);
+    }
+    else if (world.investigate(localX, localY) == null) return;
     world.splash(localX, localY);
     renderer.render(world, 0);
+    sync();
   }
   function isOpenWater(element) {
     return element instanceof Element && !element.closest(foreground);
@@ -202,6 +231,7 @@ export function mountOcean(canvas, { dark = true, fullscreen = !dark } = {}) {
 
   return () => {
     destroyed = true;
+    swimmer?.destroy();
     if (raf !== null) cancelAnimationFrame(raf);
     sizeObserver.disconnect();
     visibilityObserver?.disconnect();

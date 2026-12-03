@@ -11,6 +11,7 @@ body { isolation: isolate; }
   opacity: .52;
 }
 main, footer { position: relative; z-index: 1; }
+.mobile-shark-swimmer { opacity: .52; }
 body::before, body::after, main::before { content: none; }
 .hero-copy, .about-copy, .section-heading, .project-archive {
   position: relative;
@@ -28,9 +29,9 @@ body::before, body::after, main::before { content: none; }
 @media (max-width: 720px) {
   /* The outer terminal frame already blurs the moving background. */
   .terminal { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  #sharkCanvas { opacity: .45; }
+  #sharkCanvas, .mobile-shark-swimmer { opacity: .45; }
   :is(.hero-copy, .about-copy, .section-heading, .project-archive)::before { inset: -16px -8px; }
 }
 @media (forced-colors: active), print {
-  #sharkCanvas { display: none; }
+  #sharkCanvas, .mobile-shark-swimmer { display: none; }
 }
